@@ -6,7 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="หารค่าข้าว">
+  <meta name="theme-color" content="#2563eb">
   <title>หารค่าข้าว (Bill Splitter)</title>
+  <link rel="manifest" href="./manifest.json">
   <!-- ไลบรารีสร้าง QR Code บนเครื่องโดยตรง (ไม่ติด CORS) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -912,7 +914,6 @@
 
       const history = getHistory();
       history.unshift(entry);
-      // เก็บสูงสุด 50 บิลล่าสุด
       if (history.length > 50) history.length = 50;
       setHistory(history);
       renderHistory();
@@ -1182,6 +1183,11 @@
 
     renderListsOnly();
     renderHistory();
+
+    // ลงทะเบียน Service Worker เพื่อให้ติดตั้งเป็นแอป (PWA) บนมือถือได้
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
   </script>
 </body>
 </html>

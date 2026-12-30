@@ -1186,7 +1186,6 @@
             ${itemsToggleHtml}
             ${item.receiptCount > 0 ? `<div class="history-receipts" data-bill-id="${item.id}"></div>` : ''}
             <div class="history-actions">
-              <button class="btn btn-outline btn-sm" onclick="editHistoryBill(${item.id})">${isEditingThis ? 'กำลังแก้' : 'แก้ไข'}</button>
               <button class="btn btn-dark btn-sm" onclick="editHistoryBill(${item.id})">ดูบิล</button>
               <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
               <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem(${item.id})">ลบ</button>

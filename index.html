@@ -9,7 +9,8 @@
   <meta name="theme-color" content="#2563eb">
   <title>คิดเงินครับพี่ (Bill Splitter)</title>
   <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" href="./icon.png"> <!-- ไลบรารีสร้าง QR Code บนเครื่องโดยตรง (ไม่ติด CORS) -->
+  <link rel="apple-touch-icon" href="./icon.jpg">
+  <!-- ไลบรารีสร้าง QR Code บนเครื่องโดยตรง (ไม่ติด CORS) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -156,6 +157,15 @@
     .history-person-sub { color: var(--muted); font-size: 0.76rem; }
     .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
+    /* สไตล์รูปแนบในประวัติบิล */
+    .history-receipts {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .history-receipt-thumb {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; cursor: pointer; display: block;
+    }
+
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
     .qr-area { text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
     .qr-area img { max-width: 220px; border-radius: 12px; border: 1px solid var(--border); background: #fff; padding: 8px; }
@@ -226,6 +236,140 @@
     .bill-preview-img {
       width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border);
       display: block; margin: 10px 0 14px;
+    }
+
+    /* ===== สไตล์ UI แนบรูปบิล (สูงสุด 3 รูป) ===== */
+    .receipt-section {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .receipt-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .receipt-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .receipt-count {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .receipt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .receipt-add-btn {
+      aspect-ratio: 1 / 1;
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .receipt-add-btn:active {
+      background: #f1f5f9;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .receipt-plus {
+      font-size: 24px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .receipt-add-text {
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .receipt-thumb-box {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .receipt-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+    .receipt-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .receipt-hint {
+      margin: 8px 0 0;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .receipt-hint.warn {
+      color: var(--danger);
+      font-weight: 500;
+    }
+    .receipt-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .receipt-modal[hidden] {
+      display: none;
+    }
+    .receipt-modal img {
+      max-width: 100%;
+      max-height: 85vh;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    .receipt-modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -306,7 +450,7 @@
       <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAll()">สรุปยอด</button>
     </div>
 
-    <!-- รวมช่องสรุปยอด + พร้อมเพย์ QR Code ไว้ด้วยกัน -->
+    <!-- รวมช่องสรุปยอด + พร้อมเพย์ QR Code + แนบรูปบิล -->
     <div class="card" id="summary-card">
       <h2>สรุปยอดที่ต้องจ่าย & QR พร้อมเพย์</h2>
       <div id="summary-content">
@@ -321,6 +465,22 @@
 
       <label>เลขพร้อมเพย์ (แนบในข้อความสรุป & QR ในบิล)</label>
       <input type="tel" id="pp-id" placeholder="เบอร์โทร หรือ เลขบัตรประชาชน" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" oninput="savePP()" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePP(); this.blur();}">
+
+      <!-- กล่องแนบรูปบิล / สลิป (สูงสุด 3 รูป) -->
+      <div class="receipt-section">
+        <div class="receipt-header">
+          <span class="receipt-title">แนบรูปบิล / สลิป</span>
+          <span class="receipt-count" id="receiptCount">0/3 รูป</span>
+        </div>
+        <div class="receipt-grid" id="receiptGrid">
+          <label class="receipt-add-btn" id="receiptAddBtn">
+            <input type="file" id="receiptInput" accept="image/*" multiple hidden>
+            <span class="receipt-plus">+</span>
+            <span class="receipt-add-text">เพิ่มรูปบิล</span>
+          </label>
+        </div>
+        <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
+      </div>
 
       <button class="btn btn-success" style="margin-top: 12px;" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
       <button class="btn btn-dark" style="margin-top: 8px;" onclick="openBillImage()">ปริ้นบิลรวม (รูปภาพ + QR)</button>
@@ -401,12 +561,21 @@
     </div>
   </div>
 
+  <!-- Modal แตะดูรูปบิลที่แนบแบบเต็มจอ -->
+  <div class="receipt-modal" id="receiptModal" hidden>
+    <button type="button" class="receipt-modal-close" id="receiptModalClose">×</button>
+    <img id="receiptModalImg" src="" alt="ดูรูปบิลขนาดใหญ่">
+  </div>
+
   <canvas id="bill-canvas" class="hidden"></canvas>
   <div id="qr-temp" style="position:fixed; left:-9999px; top:-9999px;"></div>
   <div id="toast" class="toast">คัดลอกแล้ว!</div>
 
   <script>
     const HISTORY_KEY = 'bill_splitter_history_v1';
+    const MAX_RECEIPT_IMAGES = 3;
+    const RECEIPT_DB_NAME = 'bill_splitter_db';
+    const RECEIPT_STORE_NAME = 'receipts';
 
     let mode = 'equal';
     let people = [
@@ -420,6 +589,7 @@
     let lastBillData = { title: '', rows: [], grandTotal: 0, qrAmount: 0, categories: null };
     let lastBillDataUrl = '';
     let lastBillFilename = 'bill-summary.png';
+    let attachedReceipts = []; // เก็บ { blob, url }
 
     const labelMap = {
       food: 'ค่าอาหาร',
@@ -431,6 +601,180 @@
     let npExpr = '';
 
     document.getElementById('pp-id').value = localStorage.getItem('bill_pp_id') || '';
+
+    // ===== ระบบแนบรูปบิล (IndexedDB + ย่อรูป JPEG) =====
+    const receiptInput = document.getElementById('receiptInput');
+    const receiptGrid = document.getElementById('receiptGrid');
+    const receiptAddBtn = document.getElementById('receiptAddBtn');
+    const receiptCount = document.getElementById('receiptCount');
+    const receiptHint = document.getElementById('receiptHint');
+    const receiptModal = document.getElementById('receiptModal');
+    const receiptModalImg = document.getElementById('receiptModalImg');
+    const receiptModalClose = document.getElementById('receiptModalClose');
+
+    function openReceiptDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(RECEIPT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(RECEIPT_STORE_NAME)) {
+            const store = db.createObjectStore(RECEIPT_STORE_NAME, { keyPath: 'id', autoIncrement: true });
+            store.createIndex('billId', 'billId', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveReceiptsForBill(billId, blobs) {
+      if (!blobs || blobs.length === 0) return;
+      const db = await openReceiptDB();
+      const tx = db.transaction(RECEIPT_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(RECEIPT_STORE_NAME);
+      blobs.slice(0, MAX_RECEIPT_IMAGES).forEach((blob, order) => {
+        store.add({ billId, order, blob, createdAt: Date.now() });
+      });
+      return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getReceiptsForBill(billId) {
+      const db = await openReceiptDB();
+      const tx = db.transaction(RECEIPT_STORE_NAME, 'readonly');
+      const index = tx.objectStore(RECEIPT_STORE_NAME).index('billId');
+      return new Promise((resolve, reject) => {
+        const req = index.getAll(billId);
+        req.onsuccess = () => resolve(req.result.sort((a, b) => a.order - b.order));
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteReceiptsForBill(billId) {
+      const rows = await getReceiptsForBill(billId);
+      if (!rows.length) return;
+      const db = await openReceiptDB();
+      const tx = db.transaction(RECEIPT_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(RECEIPT_STORE_NAME);
+      rows.forEach((r) => store.delete(r.id));
+      return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function clearAllReceiptsDB() {
+      const db = await openReceiptDB();
+      const tx = db.transaction(RECEIPT_STORE_NAME, 'readwrite');
+      tx.objectStore(RECEIPT_STORE_NAME).clear();
+      return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function compressReceipt(file, maxWidth = 800, quality = 0.7) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxWidth / bitmap.width);
+      const width = Math.round(bitmap.width * scale);
+      const height = Math.round(bitmap.height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+      bitmap.close?.();
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Compress failed'))),
+          'image/jpeg',
+          quality
+        );
+      });
+    }
+
+    function openReceiptModal(url) {
+      receiptModalImg.src = url;
+      receiptModal.hidden = false;
+    }
+
+    function renderReceiptGrid() {
+      receiptGrid.querySelectorAll('.receipt-thumb-box').forEach((el) => el.remove());
+      attachedReceipts.forEach((item, index) => {
+        const box = document.createElement('div');
+        box.className = 'receipt-thumb-box';
+
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = `รูปบิลที่ ${index + 1}`;
+        img.addEventListener('click', () => openReceiptModal(item.url));
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'receipt-remove-btn';
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+          URL.revokeObjectURL(item.url);
+          attachedReceipts.splice(index, 1);
+          receiptHint.classList.remove('warn');
+          receiptHint.textContent = 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+          renderReceiptGrid();
+        });
+
+        box.appendChild(img);
+        box.appendChild(removeBtn);
+        receiptGrid.insertBefore(box, receiptAddBtn);
+      });
+
+      receiptCount.textContent = `${attachedReceipts.length}/${MAX_RECEIPT_IMAGES} รูป`;
+      receiptAddBtn.style.display = attachedReceipts.length >= MAX_RECEIPT_IMAGES ? 'none' : 'flex';
+    }
+
+    function clearReceipts() {
+      attachedReceipts.forEach((item) => URL.revokeObjectURL(item.url));
+      attachedReceipts = [];
+      receiptHint.classList.remove('warn');
+      receiptHint.textContent = 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+      renderReceiptGrid();
+    }
+
+    receiptInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      const remaining = MAX_RECEIPT_IMAGES - attachedReceipts.length;
+      if (!files.length || remaining <= 0) {
+        e.target.value = '';
+        return;
+      }
+
+      const accepted = files.slice(0, remaining);
+      const trimmed = files.length > remaining;
+
+      for (const file of accepted) {
+        try {
+          const blob = await compressReceipt(file);
+          attachedReceipts.push({ blob, url: URL.createObjectURL(blob) });
+        } catch (err) {
+          console.error('ย่อรูปไม่สำเร็จ:', err);
+          alert('ไม่สามารถอ่านไฟล์รูปนี้ได้ แนะนำให้ใช้ไฟล์ JPG หรือ PNG ครับ');
+        }
+      }
+
+      receiptHint.classList.toggle('warn', trimmed);
+      receiptHint.textContent = trimmed
+        ? 'เลือกเกินจำนวนที่กำหนด ระบบเก็บให้สูงสุดแค่ 3 รูปครับ'
+        : 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+
+      renderReceiptGrid();
+      e.target.value = '';
+    });
+
+    receiptModalClose.addEventListener('click', () => {
+      receiptModal.hidden = true;
+    });
+    receiptModal.addEventListener('click', (e) => {
+      if (e.target === receiptModal) receiptModal.hidden = true;
+    });
 
     function savePP() {
       localStorage.setItem('bill_pp_id', document.getElementById('pp-id').value.trim());
@@ -918,7 +1262,7 @@
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
 
-    // ---- ระบบประวัติบิลย้อนหลัง (localStorage) ----
+    // ---- ระบบประวัติบิลย้อนหลัง (localStorage + รูปจาก IndexedDB) ----
     function getHistory() {
       try {
         return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -931,7 +1275,7 @@
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
     }
 
-    function saveBillToHistory() {
+    async function saveBillToHistory() {
       summarizeAll();
       if (!lastBillData.rows || lastBillData.rows.length === 0 || lastBillData.grandTotal <= 0) {
         alert('ยังไม่มีข้อมูลบิล กรุณากรอกข้อมูลและกดสรุปยอดก่อนครับ');
@@ -939,14 +1283,25 @@
       }
 
       const now = new Date();
+      const billId = Date.now();
       const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) +
         ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
       const ppVal = document.getElementById('pp-id').value.trim();
       const linesToSave = [...summaryLines];
       if (ppVal) linesToSave.push(`พร้อมเพย์: ${ppVal}`);
 
+      // บันทึกรูปแนบลง IndexedDB (ถ้ามี)
+      const blobs = attachedReceipts.map(x => x.blob);
+      if (blobs.length > 0) {
+        try {
+          await saveReceiptsForBill(billId, blobs);
+        } catch (err) {
+          console.error('บันทึกรูปไม่สำเร็จ:', err);
+        }
+      }
+
       const entry = {
-        id: Date.now(),
+        id: billId,
         dateStr,
         mode,
         title: lastBillData.title,
@@ -954,15 +1309,41 @@
         qrAmount: lastBillData.qrAmount || 0,
         categories: lastBillData.categories || null,
         rows: lastBillData.rows,
-        textSummary: linesToSave.join('\n')
+        textSummary: linesToSave.join('\n'),
+        receiptCount: blobs.length
       };
 
       const history = getHistory();
       history.unshift(entry);
-      if (history.length > 50) history.length = 50;
+      if (history.length > 50) {
+        const removed = history.splice(50);
+        for (const r of removed) {
+          await deleteReceiptsForBill(r.id).catch(() => {});
+        }
+      }
       setHistory(history);
+      clearReceipts();
       renderHistory();
       showToast('บันทึกเข้าประวัติแล้ว!');
+    }
+
+    async function loadHistoryReceipts(billId, containerEl) {
+      try {
+        const rows = await getReceiptsForBill(billId);
+        if (!rows.length) return;
+        containerEl.innerHTML = '';
+        rows.forEach((row, idx) => {
+          const url = URL.createObjectURL(row.blob);
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = `สลิป/บิลที่ ${idx + 1}`;
+          img.className = 'history-receipt-thumb';
+          img.addEventListener('click', () => openReceiptModal(url));
+          containerEl.appendChild(img);
+        });
+      } catch (err) {
+        console.error('โหลดรูปไม่สำเร็จ:', err);
+      }
     }
 
     function renderHistory() {
@@ -1007,6 +1388,7 @@
             </div>
             ${catsHtml}
             <div class="history-detail">${detailHtml}</div>
+            ${item.receiptCount > 0 ? `<div class="history-receipts" data-bill-id="${item.id}"></div>` : ''}
             <div class="history-actions">
               <button class="btn btn-dark btn-sm" onclick="openHistoryBill(${item.id})">ดูรูปบิล</button>
               <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
@@ -1015,6 +1397,12 @@
           </div>
         `;
       }).join('');
+
+      // โหลดรูปแนบจาก IndexedDB เฉพาะบิลที่มีรูป
+      listEl.querySelectorAll('.history-receipts[data-bill-id]').forEach(el => {
+        const billId = Number(el.getAttribute('data-bill-id'));
+        loadHistoryReceipts(billId, el);
+      });
     }
 
     function openHistoryBill(id) {
@@ -1037,17 +1425,19 @@
       });
     }
 
-    function deleteHistoryItem(id) {
+    async function deleteHistoryItem(id) {
       if (!confirm('ต้องการลบบิลนี้ออกจากประวัติไหมครับ?')) return;
       const updated = getHistory().filter(x => x.id !== id);
       setHistory(updated);
+      await deleteReceiptsForBill(id).catch(() => {});
       renderHistory();
       showToast('ลบบิลแล้ว');
     }
 
-    function clearAllHistory() {
+    async function clearAllHistory() {
       if (!confirm('ต้องการล้างประวัติบิลทั้งหมดไหมครับ?')) return;
       setHistory([]);
+      await clearAllReceiptsDB().catch(() => {});
       renderHistory();
       showToast('ล้างประวัติแล้ว');
     }
@@ -1081,21 +1471,17 @@
       canvas.width = W;
       canvas.height = H;
 
-      // พื้นหลังสีขาว
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, W, H);
 
-      // แถบหัวด้านบน
       ctx.fillStyle = '#2563eb';
       ctx.fillRect(0, 0, W, 12);
 
-      // หัวเรื่อง
       ctx.textAlign = 'center';
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 36px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.fillText(billData.title, W / 2, 76);
 
-      // วันที่เวลา
       const now = new Date();
       const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) +
         ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -1103,7 +1489,6 @@
       ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.fillText(`วันที่: ${dateStr}`, W / 2, 118);
 
-      // ยอดรวมแยกตามหมวดหมู่ (ถ้ามี)
       if (hasCatSummary) {
         const cParts = [];
         if (billData.categories.food > 0) cParts.push(`อาหาร ${fmt(billData.categories.food)}`);
@@ -1114,7 +1499,6 @@
         ctx.fillText(cParts.join('  |  '), W / 2, 158);
       }
 
-      // เส้นประคั่น
       let y = headerH;
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 2;
@@ -1125,7 +1509,6 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // รายการ
       billData.rows.forEach((r, idx) => {
         const rowY = y + idx * rowH + 28;
         ctx.textAlign = 'left';
@@ -1151,7 +1534,6 @@
 
       y += rowsH + 14;
 
-      // กล่องยอดรวมสุทธิ
       ctx.fillStyle = '#eff6ff';
       ctx.fillRect(pad, y, W - pad * 2, 76);
       ctx.textAlign = 'left';
@@ -1166,7 +1548,6 @@
 
       y += totalH;
 
-      // แปะ QR พร้อมเพย์และเลขพร้อมเพย์
       if (qrCanvas) {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
@@ -1199,7 +1580,6 @@
         y += 20;
       }
 
-      // ท้ายบิล
       ctx.textAlign = 'center';
       ctx.fillStyle = '#94a3b8';
       ctx.font = '20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -1212,7 +1592,6 @@
       document.getElementById('bill-modal').classList.remove('hidden');
     }
 
-    // ปริ้นบิลรวม
     function openBillImage() {
       summarizeAll();
       if (!lastBillData.rows || lastBillData.rows.length === 0) {
@@ -1222,7 +1601,6 @@
       renderBillCanvas(lastBillData, 'รูปภาพสรุปบิลรวม', `bill-summary-${Date.now()}.png`);
     }
 
-    // ปริ้นบิลแยกของแต่ละคน
     function openPersonBill(personName) {
       const activeNames = getActiveNames();
       const personRows = [];

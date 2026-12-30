@@ -427,7 +427,6 @@
       <hr class="divider">
 
       <button class="btn btn-success" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
-      <button class="btn btn-dark" style="margin-top: 8px;" onclick="openBillImage()">ปริ้นบิลรวม (รูปภาพ + QR)</button>
       <button class="btn btn-outline" style="margin-top: 8px;" onclick="summarizeAndSaveHistory()">บันทึก / อัปเดตบิลนี้เข้าประวัติ</button>
 
       <div style="margin-top: 14px;">
@@ -1522,13 +1521,6 @@
       document.getElementById('bill-modal-title').textContent = modalTitle;
       document.getElementById('bill-preview-img').src = lastBillDataUrl;
       document.getElementById('bill-modal').classList.remove('hidden');
-    }
-
-    function openBillImage() {
-      if (!validateFoodAssignments()) return;
-      summarizeAll();
-      if (!lastBillData.rows || !lastBillData.rows.length) { alert('ยังไม่มีข้อมูลสรุปบิล กรุณากรอกข้อมูลแล้วกดสรุปยอดครับ'); return; }
-      renderBillCanvas(lastBillData, 'รูปภาพสรุปบิลรวม', `bill-summary-${Date.now()}.png`);
     }
 
     function openPersonBill(personName) {

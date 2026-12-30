@@ -153,10 +153,52 @@
     .cat-pill.food { color: var(--food); border-color: #fed7aa; background: #fff7ed; }
     .cat-pill.drink { color: var(--drink); border-color: #bae6fd; background: #f0f9ff; }
     .cat-pill.healthy { color: var(--healthy); border-color: #a7f3d0; background: #ecfdf5; }
-    .history-detail { font-size: 0.82rem; color: #334155; margin-bottom: 10px; line-height: 1.5; }
+    .history-detail { font-size: 0.82rem; color: #334155; margin-bottom: 8px; line-height: 1.5; }
     .history-person-line { margin-bottom: 4px; }
     .history-person-sub { color: var(--muted); font-size: 0.76rem; }
     .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* รายการย่อยทั้งหมดในประวัติบิล */
+    .history-items-toggle {
+      margin-bottom: 10px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .history-items-box {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px dashed var(--border);
+      font-size: 0.78rem;
+      color: #334155;
+    }
+    .history-item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .history-item-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .history-item-who {
+      color: var(--muted);
+      font-size: 0.73rem;
+      margin-top: 2px;
+    }
 
     .edit-banner {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -1284,7 +1326,7 @@
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
 
-    // ---- ระบบประวัติบิลย้อนหลัง (localStorage + รูปจาก IndexedDB + แก้ไขได้) ----
+    // ---- ระบบประวัติบิลย้อนหลัง (localStorage + รูปจาก IndexedDB + แก้ไขได้ + ดูทุกรายการ) ----
     function getHistory() {
       try {
         return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -1427,6 +1469,31 @@
       showToast('โหลดบิลขึ้นมาแก้ไขแล้ว — แก้เสร็จกด "สรุปยอด"');
     }
 
+    function buildHistoryItemsHtml(item) {
+      if (!Array.isArray(item.items) || item.items.length === 0) {
+        return `<div class="history-item-row"><span>${item.title || 'บิลหารเท่ากัน'}</span><strong>${fmt(item.grandTotal || 0)} ฿</strong></div>`;
+      }
+      return item.items.map(it => {
+        const catName = labelMap[it.type] || it.type || 'รายการ';
+        const whoText = Array.isArray(it.who) && it.who.length > 0 ? it.who.join(', ') : 'ไม่ได้ระบุคนหาร';
+        return `
+          <div class="history-item-row">
+            <div>
+              <div><strong>${it.name || catName}</strong> <span class="history-person-sub">(${catName})</span></div>
+              <div class="history-item-who">หาร: ${whoText}</div>
+            </div>
+            <strong style="white-space:nowrap;">${fmt(Number(it.price) || 0)} ฿</strong>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleHistoryItems(id) {
+      const box = document.getElementById(`history-items-${id}`);
+      if (!box) return;
+      box.classList.toggle('hidden');
+    }
+
     async function loadHistoryReceipts(billId, containerEl) {
       try {
         const rows = await getReceiptsForBill(billId);
@@ -1477,6 +1544,12 @@
           return `<div class="history-person-line">• <strong>${r.name}</strong>: ${fmt(r.amount)} ฿${subText}</div>`;
         }).join('');
 
+        const hasItems = Array.isArray(item.items) && item.items.length > 0;
+        const itemsToggleHtml = hasItems
+          ? `<button type="button" class="history-items-toggle" onclick="toggleHistoryItems(${item.id})">ดูรายการทั้งหมด (${item.items.length})</button>
+             <div id="history-items-${item.id}" class="history-items-box hidden">${buildHistoryItemsHtml(item)}</div>`
+          : '';
+
         const isEditingThis = editingHistoryId === item.id;
 
         return `
@@ -1490,6 +1563,7 @@
             </div>
             ${catsHtml}
             <div class="history-detail">${detailHtml}</div>
+            ${itemsToggleHtml}
             ${item.receiptCount > 0 ? `<div class="history-receipts" data-bill-id="${item.id}"></div>` : ''}
             <div class="history-actions">
               <button class="btn btn-outline btn-sm" onclick="editHistoryBill(${item.id})">${isEditingThis ? 'กำลังแก้' : 'แก้ไข'}</button>

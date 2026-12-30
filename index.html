@@ -238,7 +238,7 @@
       display: block; margin: 10px 0 14px;
     }
 
-    /* ===== สไตล์ UI แนบรูปบิล (สูงสุด 3 รูป) ===== */
+    /* ===== สไตล์ UI แนบรูปบิล (สูงสุด 3 รูป + ปุ่มกล้อง) ===== */
     .receipt-section {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -283,19 +283,25 @@
       color: var(--muted);
       transition: all 0.15s ease;
     }
+    .receipt-add-btn.camera {
+      border-style: solid;
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      color: var(--primary);
+    }
     .receipt-add-btn:active {
       background: #f1f5f9;
       border-color: var(--primary);
       color: var(--primary);
     }
     .receipt-plus {
-      font-size: 24px;
+      font-size: 22px;
       line-height: 1;
       margin-bottom: 4px;
     }
     .receipt-add-text {
       font-size: 11px;
-      font-weight: 500;
+      font-weight: 600;
     }
     .receipt-thumb-box {
       position: relative;
@@ -412,7 +418,7 @@
 
       <div class="card">
         <h2>2. ค่าอาหาร & มิกเซอร์</h2>
-        
+
         <!-- 1) ช่องค่าอาหาร -->
         <div class="sub-section">
           <div class="sub-title food">1. ค่าอาหาร</div>
@@ -466,17 +472,22 @@
       <label>เลขพร้อมเพย์ (แนบในข้อความสรุป & QR ในบิล)</label>
       <input type="tel" id="pp-id" placeholder="เบอร์โทร หรือ เลขบัตรประชาชน" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" oninput="savePP()" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePP(); this.blur();}">
 
-      <!-- กล่องแนบรูปบิล / สลิป (สูงสุด 3 รูป) -->
+      <!-- กล่องแนบรูปบิล / สลิป (สูงสุด 3 รูป + ถ่ายรูปด้วยกล้อง) -->
       <div class="receipt-section">
         <div class="receipt-header">
           <span class="receipt-title">แนบรูปบิล / สลิป</span>
           <span class="receipt-count" id="receiptCount">0/3 รูป</span>
         </div>
         <div class="receipt-grid" id="receiptGrid">
+          <label class="receipt-add-btn camera" id="receiptCameraBtn">
+            <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" hidden>
+            <span class="receipt-plus">📷</span>
+            <span class="receipt-add-text">ถ่ายรูปบิล</span>
+          </label>
           <label class="receipt-add-btn" id="receiptAddBtn">
             <input type="file" id="receiptInput" accept="image/*" multiple hidden>
             <span class="receipt-plus">+</span>
-            <span class="receipt-add-text">เพิ่มรูปบิล</span>
+            <span class="receipt-add-text">อัลบั้ม</span>
           </label>
         </div>
         <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
@@ -602,10 +613,12 @@
 
     document.getElementById('pp-id').value = localStorage.getItem('bill_pp_id') || '';
 
-    // ===== ระบบแนบรูปบิล (IndexedDB + ย่อรูป JPEG) =====
+    // ===== ระบบแนบรูปบิล (กล้อง + อัลบั้ม + IndexedDB + ย่อรูป JPEG) =====
     const receiptInput = document.getElementById('receiptInput');
+    const receiptCameraInput = document.getElementById('receiptCameraInput');
     const receiptGrid = document.getElementById('receiptGrid');
     const receiptAddBtn = document.getElementById('receiptAddBtn');
+    const receiptCameraBtn = document.getElementById('receiptCameraBtn');
     const receiptCount = document.getElementById('receiptCount');
     const receiptHint = document.getElementById('receiptHint');
     const receiptModal = document.getElementById('receiptModal');
@@ -724,11 +737,13 @@
 
         box.appendChild(img);
         box.appendChild(removeBtn);
-        receiptGrid.insertBefore(box, receiptAddBtn);
+        receiptGrid.insertBefore(box, receiptCameraBtn);
       });
 
       receiptCount.textContent = `${attachedReceipts.length}/${MAX_RECEIPT_IMAGES} รูป`;
-      receiptAddBtn.style.display = attachedReceipts.length >= MAX_RECEIPT_IMAGES ? 'none' : 'flex';
+      const isFull = attachedReceipts.length >= MAX_RECEIPT_IMAGES;
+      receiptAddBtn.style.display = isFull ? 'none' : 'flex';
+      receiptCameraBtn.style.display = isFull ? 'none' : 'flex';
     }
 
     function clearReceipts() {
@@ -739,11 +754,11 @@
       renderReceiptGrid();
     }
 
-    receiptInput.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
+    async function handleIncomingReceiptFiles(fileList, sourceInput) {
+      const files = Array.from(fileList || []);
       const remaining = MAX_RECEIPT_IMAGES - attachedReceipts.length;
       if (!files.length || remaining <= 0) {
-        e.target.value = '';
+        sourceInput.value = '';
         return;
       }
 
@@ -766,8 +781,11 @@
         : 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
 
       renderReceiptGrid();
-      e.target.value = '';
-    });
+      sourceInput.value = '';
+    }
+
+    receiptInput.addEventListener('change', (e) => handleIncomingReceiptFiles(e.target.files, receiptInput));
+    receiptCameraInput.addEventListener('change', (e) => handleIncomingReceiptFiles(e.target.files, receiptCameraInput));
 
     receiptModalClose.addEventListener('click', () => {
       receiptModal.hidden = true;
@@ -1290,7 +1308,6 @@
       const linesToSave = [...summaryLines];
       if (ppVal) linesToSave.push(`พร้อมเพย์: ${ppVal}`);
 
-      // บันทึกรูปแนบลง IndexedDB (ถ้ามี)
       const blobs = attachedReceipts.map(x => x.blob);
       if (blobs.length > 0) {
         try {
@@ -1398,7 +1415,6 @@
         `;
       }).join('');
 
-      // โหลดรูปแนบจาก IndexedDB เฉพาะบิลที่มีรูป
       listEl.querySelectorAll('.history-receipts[data-bill-id]').forEach(el => {
         const billId = Number(el.getAttribute('data-bill-id'));
         loadHistoryReceipts(billId, el);
@@ -1442,7 +1458,6 @@
       showToast('ล้างประวัติแล้ว');
     }
 
-    // วาดรูปภาพบิลลง Canvas พร้อมแปะ QR พร้อมเพย์ (ไม่ติด CORS)
     async function renderBillCanvas(billData, modalTitle, filename) {
       const ppRaw = document.getElementById('pp-id').value.trim();
       const ppClean = ppRaw.replace(/[^0-9]/g, '');

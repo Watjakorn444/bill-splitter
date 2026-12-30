@@ -129,6 +129,20 @@
     }
     .total-box .amount { font-size: 1.4rem; }
 
+    /* สไตล์ประวัติบิลย้อนหลัง */
+    .history-item {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #f8fafc;
+    }
+    .history-item:last-child { margin-bottom: 0; }
+    .history-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;
+    }
+    .history-title { font-weight: 700; font-size: 0.92rem; color: var(--text); }
+    .history-date { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .history-total { font-weight: 700; font-size: 1rem; color: var(--primary); white-space: nowrap; }
+    .history-detail { font-size: 0.83rem; color: #334155; margin-bottom: 10px; line-height: 1.45; }
+    .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
     .qr-area { text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
     .qr-area img { max-width: 220px; border-radius: 12px; border: 1px solid var(--border); background: #fff; padding: 8px; }
@@ -297,6 +311,7 @@
 
       <button class="btn btn-success" style="margin-top: 12px;" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
       <button class="btn btn-dark" style="margin-top: 8px;" onclick="openBillImage()">ปริ้นบิลรวม (รูปภาพ + QR)</button>
+      <button class="btn btn-outline" style="margin-top: 8px;" onclick="saveBillToHistory()">บันทึกบิลนี้เข้าประวัติ</button>
 
       <div style="margin-top: 14px;">
         <label style="margin-bottom: 4px;">สร้าง QR Code เพื่อนสแกนจ่าย:</label>
@@ -309,6 +324,17 @@
         <p id="qr-label" style="margin: 0 0 8px; font-weight: 600;"></p>
         <img id="qr-img" src="" alt="PromptPay QR Code">
         <p style="font-size: 0.78rem; color: var(--muted); margin: 8px 0 0;">สแกนด้วยแอปธนาคารได้เลย</p>
+      </div>
+    </div>
+
+    <!-- ประวัติบิลย้อนหลัง -->
+    <div class="card" id="history-card">
+      <h2>
+        <span>ประวัติบิลย้อนหลัง</span>
+        <button class="btn btn-danger btn-sm hidden" id="clear-history-btn" onclick="clearAllHistory()">ล้างทั้งหมด</button>
+      </h2>
+      <div id="history-list">
+        <p style="font-size:0.85rem; color:var(--muted); margin:0;">ยังไม่มีประวัติบิลที่บันทึกไว้</p>
       </div>
     </div>
   </div>
@@ -367,6 +393,8 @@
   <div id="toast" class="toast">คัดลอกแล้ว!</div>
 
   <script>
+    const HISTORY_KEY = 'bill_splitter_history_v1';
+
     let mode = 'equal';
     let people = [
       { name: 'ฟาร์น', active: true },
@@ -844,6 +872,121 @@
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
 
+    // ---- ระบบประวัติบิลย้อนหลัง (localStorage) ----
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function setHistory(list) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    }
+
+    function saveBillToHistory() {
+      summarizeAll();
+      if (!lastBillData.rows || lastBillData.rows.length === 0 || lastBillData.grandTotal <= 0) {
+        alert('ยังไม่มีข้อมูลบิล กรุณากรอกข้อมูลและกดสรุปยอดก่อนครับ');
+        return;
+      }
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) +
+        ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const ppVal = document.getElementById('pp-id').value.trim();
+      const linesToSave = [...summaryLines];
+      if (ppVal) linesToSave.push(`พร้อมเพย์: ${ppVal}`);
+
+      const entry = {
+        id: Date.now(),
+        dateStr,
+        mode,
+        title: lastBillData.title,
+        grandTotal: lastBillData.grandTotal,
+        qrAmount: lastBillData.qrAmount || 0,
+        rows: lastBillData.rows,
+        textSummary: linesToSave.join('\n')
+      };
+
+      const history = getHistory();
+      history.unshift(entry);
+      // เก็บสูงสุด 50 บิลล่าสุด
+      if (history.length > 50) history.length = 50;
+      setHistory(history);
+      renderHistory();
+      showToast('บันทึกเข้าประวัติแล้ว!');
+    }
+
+    function renderHistory() {
+      const history = getHistory();
+      const listEl = document.getElementById('history-list');
+      const clearBtn = document.getElementById('clear-history-btn');
+
+      if (history.length === 0) {
+        listEl.innerHTML = `<p style="font-size:0.85rem; color:var(--muted); margin:0;">ยังไม่มีประวัติบิลที่บันทึกไว้</p>`;
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+      listEl.innerHTML = history.map(item => {
+        const detailText = item.rows.map(r => `${r.name}: ${fmt(r.amount)} ฿`).join(' • ');
+        return `
+          <div class="history-item">
+            <div class="history-top">
+              <div>
+                <div class="history-title">${item.title}</div>
+                <div class="history-date">${item.dateStr}</div>
+              </div>
+              <div class="history-total">${fmt(item.grandTotal)} ฿</div>
+            </div>
+            <div class="history-detail">${detailText}</div>
+            <div class="history-actions">
+              <button class="btn btn-dark btn-sm" onclick="openHistoryBill(${item.id})">ดูรูปบิล</button>
+              <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem(${item.id})">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openHistoryBill(id) {
+      const item = getHistory().find(x => x.id === id);
+      if (!item) return;
+      renderBillCanvas({
+        title: item.title,
+        rows: item.rows,
+        grandTotal: item.grandTotal,
+        qrAmount: item.qrAmount || 0
+      }, `บิลย้อนหลัง (${item.dateStr})`, `bill-history-${item.id}.png`);
+    }
+
+    function copyHistoryText(id) {
+      const item = getHistory().find(x => x.id === id);
+      if (!item) return;
+      navigator.clipboard.writeText(item.textSummary).then(() => {
+        showToast('คัดลอกบิลย้อนหลังแล้ว!');
+      });
+    }
+
+    function deleteHistoryItem(id) {
+      if (!confirm('ต้องการลบบิลนี้ออกจากประวัติไหมครับ?')) return;
+      const updated = getHistory().filter(x => x.id !== id);
+      setHistory(updated);
+      renderHistory();
+      showToast('ลบบิลแล้ว');
+    }
+
+    function clearAllHistory() {
+      if (!confirm('ต้องการล้างประวัติบิลทั้งหมดไหมครับ?')) return;
+      setHistory([]);
+      renderHistory();
+      showToast('ล้างประวัติแล้ว');
+    }
+
     // วาดรูปภาพบิลลง Canvas พร้อมแปะ QR พร้อมเพย์ (ไม่ติด CORS)
     async function renderBillCanvas(billData, modalTitle, filename) {
       const ppRaw = document.getElementById('pp-id').value.trim();
@@ -1038,6 +1181,7 @@
     }
 
     renderListsOnly();
+    renderHistory();
   </script>
 </body>
 </html>

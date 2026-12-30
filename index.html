@@ -111,6 +111,20 @@
     .item-box {
       border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 8px; background: #fff;
     }
+    .item-box.needs-who {
+      border-color: var(--danger);
+      background: #fef2f2;
+    }
+    .item-warn-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--danger);
+      background: #fee2e2;
+    }
     .item-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.95rem; }
     .item-who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .who-tag {
@@ -1058,15 +1072,41 @@
 
       const label = labelMap[type];
       const count = items.filter(it => it.type === type).length + 1;
+      const isFood = type === 'food';
+
       items.push({
         type,
         name: count === 1 ? label : `${label} #${count}`,
         price: Number(price.toFixed(2)),
-        who: getActiveNames()
+        who: isFood ? [] : getActiveNames()
       });
       priceEl.value = '';
       hideQR();
       renderListsOnly();
+
+      if (isFood) {
+        showToast('เลือกว่าเป็นค่าอาหารของใครก่อนครับ');
+      }
+    }
+
+    function hasUnassignedFoodItems() {
+      const activeNames = getActiveNames();
+      return items.some(item => {
+        if (item.type !== 'food') return false;
+        const validWho = (item.who || []).filter(p => activeNames.includes(p));
+        return validWho.length === 0;
+      });
+    }
+
+    function validateFoodAssignments() {
+      if (mode === 'itemized' && hasUnassignedFoodItems()) {
+        renderListsOnly();
+        const firstWarn = document.querySelector('#food-list .item-box.needs-who');
+        if (firstWarn) firstWarn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert('กรุณาเลือกว่าค่าอาหารรายการที่เพิ่ม เป็นของใครก่อนสรุปยอดครับ');
+        return false;
+      }
+      return true;
     }
 
     function removeItem(idx) {
@@ -1176,19 +1216,24 @@
         return;
       }
 
-      el.innerHTML = filtered.map(({ item, idx }) => `
-        <div class="item-box">
-          <div class="item-header">
-            <span>${item.name} — ${fmt(item.price)} ฿</span>
-            <button class="btn btn-danger btn-sm" onclick="removeItem(${idx})">ลบ</button>
+      el.innerHTML = filtered.map(({ item, idx }) => {
+        const validWho = (item.who || []).filter(p => activeNames.includes(p));
+        const missingFoodWho = type === 'food' && validWho.length === 0;
+        return `
+          <div class="item-box ${missingFoodWho ? 'needs-who' : ''}">
+            <div class="item-header">
+              <span>${item.name} — ${fmt(item.price)} ฿</span>
+              <button class="btn btn-danger btn-sm" onclick="removeItem(${idx})">ลบ</button>
+            </div>
+            <div class="item-who">
+              ${activeNames.map(p => `
+                <span class="who-tag ${item.who.includes(p) ? 'selected' : ''}" onclick="toggleWho(${idx}, '${p.replace(/'/g, "\\'")}')">${p}</span>
+              `).join('')}
+            </div>
+            ${missingFoodWho ? '<div class="item-warn-badge">ต้องเลือกคนหารก่อน</div>' : ''}
           </div>
-          <div class="item-who">
-            ${activeNames.map(p => `
-              <span class="who-tag ${item.who.includes(p) ? 'selected' : ''}" onclick="toggleWho(${idx}, '${p.replace(/'/g, "\\'")}')">${p}</span>
-            `).join('')}
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function calcItemized() {
@@ -1360,6 +1405,7 @@
     }
 
     async function summarizeAndSaveHistory() {
+      if (!validateFoodAssignments()) return;
       summarizeAll();
       if (!lastBillData.rows || lastBillData.rows.length === 0 || lastBillData.grandTotal <= 0) {
         alert('กรุณากรอกยอดหรือรายการบิลก่อนสรุปยอดครับ');
@@ -1774,6 +1820,7 @@
     }
 
     function openBillImage() {
+      if (!validateFoodAssignments()) return;
       summarizeAll();
       if (!lastBillData.rows || lastBillData.rows.length === 0) {
         alert('ยังไม่มีข้อมูลสรุปบิล กรุณากรอกข้อมูลแล้วกดสรุปยอดครับ');
@@ -1783,6 +1830,7 @@
     }
 
     function openPersonBill(personName) {
+      if (!validateFoodAssignments()) return;
       const activeNames = getActiveNames();
       const personRows = [];
       let personTotal = 0;

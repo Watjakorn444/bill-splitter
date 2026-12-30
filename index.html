@@ -216,7 +216,7 @@
     }
     .toast.show { opacity: 1; }
 
-    /* แป้นพิมพ์เครื่องคิดเลขในตัว */
+    /* แป้นพิมพ์เครื่องคิดเลข */
     .numpad-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
       z-index: 100; display: flex; align-items: flex-end; justify-content: center;
@@ -399,18 +399,18 @@
       <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
     </div>
 
-    <!-- ปุ่มสรุปยอด -->
-    <div class="card">
-      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
-    </div>
-
-    <!-- เลขพร้อมเพย์ (อยู่ก่อนสรุปยอด) -->
+    <!-- เลขพร้อมเพย์ (อยู่เหนือปุ่มสรุปยอด) -->
     <div class="card" id="pp-card" style="padding: 14px 16px;">
       <div class="pp-header">
         <label for="pp-id" style="margin: 0; font-weight: 700; color: var(--text);">พร้อมเพย์ (เบอร์โทร 10 หลัก หรือบัตร 13 หลัก)</label>
         <span class="pp-badge" id="pp-status">ยังไม่กรอก</span>
       </div>
       <input type="tel" id="pp-id" placeholder="เช่น 0812345678" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" oninput="savePP()" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePP(); this.blur();}">
+    </div>
+
+    <!-- ปุ่มสรุปยอด -->
+    <div class="card">
+      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
     </div>
 
     <!-- สรุปยอด -->
@@ -1558,6 +1558,9 @@
     renderHistory();
 
     // อัปเดต Service Worker และล้างแคชเก่าอัตโนมัติ
+    if ('caches' in window) {
+      caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+    }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js?v=20261231').then(reg => reg.update()).catch(() => {});
     }

@@ -1114,7 +1114,7 @@
       for (const r of rows.slice(0, MAX_RECEIPT_IMAGES)) attachedReceipts.push({ blob: r.blob, url: URL.createObjectURL(r.blob) });
       renderReceiptGrid(); renderListsOnly(); summarizeAll(); renderHistory();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast('โหลดบิลขึ้นมาแก้ไขแล้ว — แก้เสร็จกด "สรุปยอด"');
+      showToast('ดึงข้อมูลบิลกลับมาหน้าหลักแล้ว');
     }
 
     function buildHistoryItemsHtml(item) {
@@ -1187,7 +1187,7 @@
             ${item.receiptCount > 0 ? `<div class="history-receipts" data-bill-id="${item.id}"></div>` : ''}
             <div class="history-actions">
               <button class="btn btn-outline btn-sm" onclick="editHistoryBill(${item.id})">${isEditingThis ? 'กำลังแก้' : 'แก้ไข'}</button>
-              <button class="btn btn-dark btn-sm" onclick="openHistoryBill(${item.id})">ดูรูปบิล</button>
+              <button class="btn btn-dark btn-sm" onclick="editHistoryBill(${item.id})">ดูบิล</button>
               <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
               <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem(${item.id})">ลบ</button>
             </div>
@@ -1318,122 +1318,6 @@
 </body>
 </html>`);
       win.document.close();
-    }
-
-    async function openHistoryBill(id) {
-      const item = getHistory().find(x => x.id === id);
-      if (!item) return;
-      const ppRaw = ppInputEl.value.trim();
-      const ppClean = ppRaw.replace(/[^0-9]/g, '');
-      const hasValidPP = ppClean.length === 10 || ppClean.length === 13;
-      const win = window.open('', '_blank');
-      if (!win) { alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต Pop-up แล้วลองอีกครั้งครับ'); return; }
-      const receiptRows = await getReceiptsForBill(item.id).catch(() => []);
-      const receiptUrls = receiptRows.map(r => URL.createObjectURL(r.blob));
-      const rowsHtml = (item.rows || []).map(r => {
-        const sub = [];
-        if (r.food > 0) sub.push(`อาหาร ${fmt(r.food)}`);
-        if (r.drink > 0) sub.push(`มิกเซอร์ ${fmt(r.drink)}`);
-        if (r.healthy > 0) sub.push(`สุขภาพ ${fmt(r.healthy)}`);
-        return `<div class="row"><div><div class="name">${r.name}</div>${sub.length ? `<div class="sub">${sub.join(' • ')}</div>` : ''}</div><div class="amt">${fmt(r.amount)} ฿</div></div>`;
-      }).join('');
-      const itemsHtml = Array.isArray(item.items) && item.items.length
-        ? `<h3>รายการทั้งหมด (${item.items.length})</h3>` + item.items.map(it => {
-            const cat = labelMap[it.type] || it.type || 'รายการ';
-            const who = Array.isArray(it.who) && it.who.length ? it.who.join(', ') : '-';
-            return `<div class="item-row"><div><strong>${it.name || cat}</strong> <span class="sub">(${cat})</span><div class="sub">หาร: ${who}</div></div><strong>${fmt(Number(it.price) || 0)} ฿</strong></div>`;
-          }).join('')
-        : '';
-      const receiptsHtml = receiptUrls.length
-        ? `<h3>รูปบิล / สลิปที่แนบ (${receiptUrls.length})</h3><div class="receipts">${receiptUrls.map((u, i) => `<img src="${u}" alt="สลิปที่ ${i + 1}">`).join('')}</div>`
-        : '';
-      const validRows = (item.rows || []).filter(r => Number(r.amount) > 0);
-      const totalQrAmt = Number(item.qrAmount || item.grandTotal || 0);
-      const qrTabsHtml = (hasValidPP && (validRows.length > 0 || totalQrAmt > 0))
-        ? `<h3>สลับดู QR พร้อมเพย์</h3><div class="qr-tabs" id="qrTabs">
-             ${totalQrAmt > 0 ? `<button type="button" class="qr-tab active" data-amount="${totalQrAmt}" data-label="ยอดรวม / หารเท่า">รวม (${fmt(totalQrAmt)} ฿)</button>` : ''}
-             ${validRows.map((r, idx) => `<button type="button" class="qr-tab ${totalQrAmt <= 0 && idx === 0 ? 'active' : ''}" data-amount="${Number(r.amount)}" data-label="QR ของ ${r.name}">${r.name} (${fmt(Number(r.amount))} ฿)</button>`).join('')}
-           </div><div class="qr"><div id="qrLabel" class="qr-label"></div><div id="qrBox"></div><div class="sub" style="margin-top:8px;">พร้อมเพย์: ${ppRaw}</div></div>`
-        : (!hasValidPP ? `<div class="qr"><div class="sub">กรอกเลขพร้อมเพย์ (10 หรือ 13 หลัก) ที่หน้าหลักเพื่อแสดง QR</div></div>` : '');
-      const payloadJson = JSON.stringify({
-        ppClean,
-        defaultAmount: totalQrAmt > 0 ? totalQrAmt : (validRows[0] ? Number(validRows[0].amount) : 0),
-        defaultLabel: totalQrAmt > 0 ? 'ยอดรวม / หารเท่า' : (validRows[0] ? `QR ของ ${validRows[0].name}` : '')
-      });
-      win.document.open();
-      win.document.write(`<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${item.title || 'บิลย้อนหลัง'}</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 16px; }
-    .sheet { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 6px 24px rgba(15,23,42,0.08); }
-    h1 { margin: 0 0 4px; font-size: 1.25rem; color: #2563eb; text-align: center; }
-    .date { text-align: center; font-size: 0.85rem; color: #64748b; margin-bottom: 16px; }
-    .row { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed #e2e8f0; gap: 12px; }
-    .name { font-weight: 600; } .sub { font-size: 0.8rem; color: #64748b; } .amt { font-weight: 700; color: #2563eb; white-space: nowrap; }
-    .total { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; padding: 12px 14px; border-radius: 12px; margin-top: 12px; font-weight: 700; font-size: 1.15rem; color: #1d4ed8; }
-    h3 { font-size: 0.95rem; margin: 18px 0 8px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
-    .item-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.88rem; }
-    .qr-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .qr-tab { padding: 6px 11px; border: 1px solid #2563eb; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .qr-tab.active { background: #2563eb; color: #fff; }
-    .qr { text-align: center; margin-top: 8px; padding-top: 10px; border-top: 1px dashed #e2e8f0; }
-    .qr-label { font-weight: 700; margin-bottom: 8px; font-size: 0.95rem; }
-    #qrBox { display: inline-block; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; background: #fff; }
-    .receipts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .receipts img { width: 100%; border-radius: 10px; border: 1px solid #e2e8f0; display: block; }
-    .actions { display: flex; gap: 8px; margin-top: 18px; }
-    button.act { flex: 1; padding: 11px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
-    .print-btn { background: #0f172a; color: #fff; } .close-btn { background: #e2e8f0; color: #0f172a; }
-    @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; } .actions, .qr-tabs { display: none; } }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <h1>${item.title || 'บิลย้อนหลัง'}</h1><div class="date">${item.dateStr || ''}</div>
-    ${rowsHtml}<div class="total"><span>ยอดรวมสุทธิ</span><span>${fmt(item.grandTotal || 0)} ฿</span></div>
-    ${qrTabsHtml}${itemsHtml}${receiptUrls.length ? receiptsHtml : ''}
-    <div class="actions"><button type="button" class="act print-btn" onclick="window.print()">พิมพ์ / บันทึก PDF</button><button type="button" class="act close-btn" onclick="window.close()">ปิดหน้าต่าง</button></div>
-  </div>
-  <script>
-    const cfg = ${payloadJson};
-    function crc16(str) {
-      let crc = 0xFFFF;
-      for (let i = 0; i < str.length; i++) { crc ^= str.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) { crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1); crc &= 0xFFFF; } }
-      return crc.toString(16).toUpperCase().padStart(4, '0');
-    }
-    function buildPP(target, amount) {
-      const clean = String(target || '').replace(/[^0-9]/g, '');
-      if (clean.length !== 10 && clean.length !== 13) return '';
-      const targetField = clean.length === 10 ? ('01130066' + clean.slice(1)) : ('0213' + clean);
-      const merchantInfo = '0016A000000677010111' + targetField;
-      const tag29 = '29' + String(merchantInfo.length).padStart(2, '0') + merchantInfo;
-      let p = '000201' + (amount > 0 ? '010212' : '010211') + tag29 + '5802TH5303764';
-      if (amount > 0) { const s = Number(amount).toFixed(2); p += '54' + String(s.length).padStart(2, '0') + s; }
-      return p + '6304' + crc16(p + '6304');
-    }
-    function renderQR(amount, label) {
-      const box = document.getElementById('qrBox'), lbl = document.getElementById('qrLabel');
-      if (!box || typeof QRCode === 'undefined') return;
-      box.innerHTML = '';
-      const payload = buildPP(cfg.ppClean, Number(amount) || 0);
-      if (!payload) return;
-      if (lbl) lbl.textContent = label + ' — ' + Number(amount).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ฿';
-      new QRCode(box, { text: payload, width: 210, height: 210, correctLevel: QRCode.CorrectLevel.M });
-    }
-    document.querySelectorAll('.qr-tab').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.qr-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active'); renderQR(btn.dataset.amount, btn.dataset.label);
-    }));
-    if (cfg.defaultAmount > 0) renderQR(cfg.defaultAmount, cfg.defaultLabel);
-  <\/script>
-</body>
-</html>`);
-      win.document.close();
-      win.addEventListener('unload', () => receiptUrls.forEach(u => URL.revokeObjectURL(u)));
     }
 
     function copyHistoryText(id) {

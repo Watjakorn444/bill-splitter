@@ -1,1 +1,504 @@
-<h1>Test OK</h1>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>หารค่าข้าว & มิกเซอร์</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --food: #ea580c;
+      --drink: #0284c7;
+      --healthy: #059669;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    .container { max-width: 520px; margin: 0 auto; }
+    h1 { text-align: center; font-size: 1.4rem; margin: 8px 0 16px; color: var(--text); }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 16px;
+      margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input[type="number"], input[type="text"], input[type="tel"] {
+      width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 1rem; outline: none; background: #f8fafc;
+    }
+    input:focus { border-color: var(--primary); background: #fff; }
+    input[readonly] { cursor: pointer; }
+    .row { display: flex; gap: 10px; margin-bottom: 10px; }
+    .row > * { flex: 1; }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--primary); color: var(--primary); }
+    .btn-food { background: var(--food); color: #fff; }
+    .btn-drink { background: var(--drink); color: #fff; }
+    .btn-healthy { background: var(--healthy); color: #fff; }
+    .btn-sm { width: auto; padding: 6px 12px; font-size: 0.8rem; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; border-radius: 10px;
+      background: #e2e8f0; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    .tab.active { background: var(--primary); color: #fff; }
+
+    .member-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .member-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+    }
+    .member-checks { display: flex; gap: 10px; font-size: 0.8rem; align-items: center; }
+    .member-checks label { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text); cursor: pointer; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; color: #fff; }
+    .bg-food { background: var(--food); }
+    .bg-drink { background: var(--drink); }
+    .bg-healthy { background: var(--healthy); }
+
+    .summary-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px dashed var(--border);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .amount { font-weight: 700; font-size: 1.05rem; color: var(--primary-dark); }
+
+    /* Modal Calculator & QR */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      display: none; align-items: flex-end; justify-content: center; z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0;
+      padding: 18px; max-height: 90vh; overflow-y: auto;
+    }
+    .calc-display {
+      background: #0f172a; color: #fff; padding: 14px; border-radius: 12px;
+      text-align: right; margin-bottom: 12px;
+    }
+    .calc-expr { font-size: 0.9rem; color: #94a3b8; min-height: 20px; word-break: break-all; }
+    .calc-val { font-size: 1.8rem; font-weight: 700; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn {
+      padding: 16px 0; font-size: 1.2rem; font-weight: 600; border: none; border-radius: 12px;
+      background: #f1f5f9; color: var(--text); cursor: pointer;
+    }
+    .calc-btn:active { background: #cbd5e1; }
+    .calc-btn.op { background: #dbeafe; color: var(--primary-dark); }
+    .calc-btn.ok { background: var(--success); color: #fff; grid-column: span 2; }
+    .calc-btn.clr { background: #fee2e2; color: var(--danger); }
+
+    #qrcode { display: flex; justify-content: center; margin: 16px 0; }
+    #qrcode img { border: 8px solid #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>หารค่าข้าว & มิกเซอร์</h1>
+
+    <div class="tabs">
+      <div class="tab active" id="tabEqual" onclick="setMode('equal')">หารเท่า</div>
+      <div class="tab" id="tabMember" onclick="setMode('member')">หารตามคนกิน</div>
+    </div>
+
+    <!-- ยอดรวมค่าใช้จ่าย -->
+    <div class="card">
+      <h2>ยอดค่าใช้จ่าย (แตะเพื่อกดเครื่องคิดเลข)</h2>
+      <div class="row">
+        <div>
+          <label>ค่าอาหาร (บาท)</label>
+          <input type="text" id="foodTotal" readonly placeholder="0" onclick="openCalc('foodTotal', 'ค่าอาหาร')" />
+        </div>
+        <div>
+          <label>มิกเซอร์ / Mixers (บาท)</label>
+          <input type="text" id="drinkTotal" readonly placeholder="0" onclick="openCalc('drinkTotal', 'มิกเซอร์ (Mixers)')" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>เครื่องดื่มสุขภาพ (บาท)</label>
+          <input type="text" id="healthyTotal" readonly placeholder="0" onclick="openCalc('healthyTotal', 'เครื่องดื่มสุขภาพ')" />
+        </div>
+        <div>
+          <label>PromptPay (เบอร์โทร/บัตร)</label>
+          <input type="tel" id="promptpayId" placeholder="08xxxxxxxx" oninput="calculate()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- โหมดหารเท่า -->
+    <div class="card" id="equalSection">
+      <h2>จำนวนคนหารเท่า</h2>
+      <input type="number" id="equalCount" value="2" min="1" oninput="calculate()" />
+    </div>
+
+    <!-- โหมดหารตามสมาชิก -->
+    <div class="card hidden" id="memberSection">
+      <h2>รายชื่อสมาชิก <button class="btn btn-sm btn-primary" onclick="addMember()">+ เพิ่มคน</button></h2>
+      <div class="row">
+        <input type="text" id="newMemberName" placeholder="ชื่อเพื่อน..." onkeypress="if(event.key==='Enter') addMember()" />
+      </div>
+      <div class="member-list" id="memberList"></div>
+    </div>
+
+    <!-- สรุปยอด -->
+    <div class="card">
+      <h2>สรุปยอดที่ต้องจ่าย</h2>
+      <div id="summaryBox"></div>
+      <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <button class="btn btn-dark" onclick="downloadGroupBill()">บันทึกรูปบิลรวม (PNG)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal เครื่องคิดเลข (+ อย่างเดียว) -->
+  <div class="modal-backdrop" id="calcModal" onclick="if(event.target===this) closeCalc()">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong id="calcTitle">เครื่องคิดเลข</strong>
+        <button class="btn btn-sm btn-danger" onclick="closeCalc()">ปิด</button>
+      </div>
+      <div class="calc-display">
+        <div class="calc-expr" id="calcExpr">0</div>
+        <div class="calc-val" id="calcVal">0</div>
+      </div>
+      <div class="calc-grid">
+        <button class="calc-btn" onclick="calcPress('7')">7</button>
+        <button class="calc-btn" onclick="calcPress('8')">8</button>
+        <button class="calc-btn" onclick="calcPress('9')">9</button>
+        <button class="calc-btn clr" onclick="calcClear()">C</button>
+
+        <button class="calc-btn" onclick="calcPress('4')">4</button>
+        <button class="calc-btn" onclick="calcPress('5')">5</button>
+        <button class="calc-btn" onclick="calcPress('6')">6</button>
+        <button class="calc-btn clr" onclick="calcBack()">⌫</button>
+
+        <button class="calc-btn" onclick="calcPress('1')">1</button>
+        <button class="calc-btn" onclick="calcPress('2')">2</button>
+        <button class="calc-btn" onclick="calcPress('3')">3</button>
+        <button class="calc-btn op" onclick="calcPress('+')" style="grid-row: span 2;">+</button>
+
+        <button class="calc-btn" onclick="calcPress('0')">0</button>
+        <button class="calc-btn" onclick="calcPress('00')">00</button>
+        <button class="calc-btn" onclick="calcPress('.')">.</button>
+
+        <button class="calc-btn ok" onclick="calcConfirm()" style="grid-column: span 4;">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal PromptPay QR -->
+  <div class="modal-backdrop" id="qrModal" onclick="if(event.target===this) closeQR()">
+    <div class="modal" style="text-align:center;">
+      <strong id="qrTitle" style="font-size:1.1rem;">สแกนจ่าย PromptPay</strong>
+      <div id="qrAmount" style="font-size:1.5rem; font-weight:700; color:var(--primary); margin:8px 0;"></div>
+      <div id="qrcode"></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn btn-dark" onclick="downloadCurrentPersonBill()">บันทึกรูปบิลคนนี้</button>
+        <button class="btn btn-danger" onclick="closeQR()">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="billCanvas" class="hidden"></canvas>
+
+  <script>
+    let mode = 'equal';
+    let members = [
+      { id: 1, name: 'คนที่ 1', food: true, drink: true, healthy: false },
+      { id: 2, name: 'คนที่ 2', food: true, drink: false, healthy: true }
+    ];
+    let activeCalcInput = null;
+    let calcExprStr = '';
+    let currentBillPerson = null;
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('tabEqual').classList.toggle('active', m === 'equal');
+      document.getElementById('tabMember').classList.toggle('active', m === 'member');
+      document.getElementById('equalSection').classList.toggle('hidden', m !== 'equal');
+      document.getElementById('memberSection').classList.toggle('hidden', m !== 'member');
+      renderMembers();
+      calculate();
+    }
+
+    function addMember() {
+      const inp = document.getElementById('newMemberName');
+      const name = inp.value.trim() || `คนที่ ${members.length + 1}`;
+      members.push({ id: Date.now(), name, food: true, drink: false, healthy: false });
+      inp.value = '';
+      renderMembers();
+      calculate();
+    }
+
+    function removeMember(id) {
+      members = members.filter(m => m.id !== id);
+      renderMembers();
+      calculate();
+    }
+
+    function toggleMemberCat(id, cat) {
+      const m = members.find(x => x.id === id);
+      if (m) m[cat] = !m[cat];
+      calculate();
+    }
+
+    function renderMembers() {
+      const box = document.getElementById('memberList');
+      box.innerHTML = '';
+      members.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'member-item';
+        div.innerHTML = `
+          <div>
+            <strong>${m.name}</strong>
+            <div class="member-checks" style="margin-top:4px;">
+              <label><input type="checkbox" ${m.food ? 'checked' : ''} onchange="toggleMemberCat(${m.id},'food')"> อาหาร</label>
+              <label><input type="checkbox" ${m.drink ? 'checked' : ''} onchange="toggleMemberCat(${m.id},'drink')"> Mixers</label>
+              <label><input type="checkbox" ${m.healthy ? 'checked' : ''} onchange="toggleMemberCat(${m.id},'healthy')"> สุขภาพ</label>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="removeMember(${m.id})">ลบ</button>
+        `;
+        box.appendChild(div);
+      });
+    }
+
+    function getNum(id) {
+      const v = parseFloat(document.getElementById(id).value);
+      return isNaN(v) ? 0 : v;
+    }
+
+    function fmt(n) {
+      return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getCalculation() {
+      const food = getNum('foodTotal');
+      const drink = getNum('drinkTotal');
+      const healthy = getNum('healthyTotal');
+      const grandTotal = food + drink + healthy;
+
+      if (mode === 'equal') {
+        const count = Math.max(1, parseInt(document.getElementById('equalCount').value) || 1);
+        const perPerson = grandTotal / count;
+        return {
+          food, drink, healthy, grandTotal,
+          items: [{ name: `หารเท่า (${count} คน) คนละ`, amount: perPerson }]
+        };
+      } else {
+        const foodCount = members.filter(m => m.food).length;
+        const drinkCount = members.filter(m => m.drink).length;
+        const healthyCount = members.filter(m => m.healthy).length;
+
+        const items = members.map(m => {
+          const f = m.food && foodCount ? food / foodCount : 0;
+          const d = m.drink && drinkCount ? drink / drinkCount : 0;
+          const h = m.healthy && healthyCount ? healthy / healthyCount : 0;
+          return { name: m.name, food: f, drink: d, healthy: h, amount: f + d + h };
+        });
+        return { food, drink, healthy, grandTotal, items };
+      }
+    }
+
+    function calculate() {
+      const res = getCalculation();
+      const box = document.getElementById('summaryBox');
+      let html = `
+        <div class="summary-row">
+          <span>รวมทั้งหมด</span>
+          <span class="amount">${fmt(res.grandTotal)} บาท</span>
+        </div>
+      `;
+      res.items.forEach((it, idx) => {
+        html += `
+          <div class="summary-row">
+            <div>
+              <strong>${it.name}</strong>
+              ${mode === 'member' ? `<div style="font-size:0.75rem; color:var(--muted);">อาหาร ${fmt(it.food)} | Mixers ${fmt(it.drink)} | สุขภาพ ${fmt(it.healthy)}</div>` : ''}
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="amount">${fmt(it.amount)} ฿</span>
+              <button class="btn btn-sm btn-outline" onclick='openQR(${JSON.stringify(it)})'>QR</button>
+            </div>
+          </div>
+        `;
+      });
+      box.innerHTML = html;
+    }
+
+    /* Calculator (+ only) */
+    function openCalc(inputId, title) {
+      activeCalcInput = inputId;
+      document.getElementById('calcTitle').textContent = 'เครื่องคิดเลข: ' + title;
+      calcExprStr = document.getElementById(inputId).value || '';
+      updateCalcDisplay();
+      document.getElementById('calcModal').classList.add('show');
+    }
+    function closeCalc() {
+      document.getElementById('calcModal').classList.remove('show');
+    }
+    function evalPlus(expr) {
+      if (!expr) return 0;
+      return expr.split('+').reduce((sum, part) => sum + (parseFloat(part) || 0), 0);
+    }
+    function updateCalcDisplay() {
+      document.getElementById('calcExpr').textContent = calcExprStr || '0';
+      document.getElementById('calcVal').textContent = fmt(evalPlus(calcExprStr));
+    }
+    function calcPress(ch) {
+      if (ch === '+' && (!calcExprStr || calcExprStr.endsWith('+'))) return;
+      calcExprStr += ch;
+      updateCalcDisplay();
+    }
+    function calcClear() { calcExprStr = ''; updateCalcDisplay(); }
+    function calcBack() { calcExprStr = calcExprStr.slice(0, -1); updateCalcDisplay(); }
+    function calcConfirm() {
+      if (activeCalcInput) {
+        const val = evalPlus(calcExprStr);
+        document.getElementById(activeCalcInput).value = val > 0 ? val.toFixed(2).replace(/\.00$/, '') : '';
+        calculate();
+      }
+      closeCalc();
+    }
+
+    /* PromptPay Payload Generator (EMVCo) */
+    function crc16(str) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < str.length; i++) {
+        crc ^= str.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        }
+      }
+      return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    }
+    function f(id, val) {
+      return id + String(val.length).padStart(2, '0') + val;
+    }
+    function generatePromptPayPayload(target, amount) {
+      let t = target.replace(/[^0-9]/g, '');
+      if (!t) return '';
+      let targetField = '';
+      if (t.length === 10 && t.startsWith('0')) {
+        targetField = f('01', '0066' + t.slice(1));
+      } else if (t.length === 13) {
+        targetField = f('02', t);
+      } else {
+        targetField = f('01', t);
+      }
+      const merchant = f('00', 'A000000677010111') + targetField;
+      let payload = f('00', '01') + f('01', '12') + f('29', merchant) + f('58', 'TH') + f('53', '764');
+      if (amount > 0) payload += f('54', amount.toFixed(2));
+      payload += '6304';
+      return payload + crc16(payload);
+    }
+
+    function openQR(person) {
+      currentBillPerson = person;
+      const pp = document.getElementById('promptpayId').value.trim();
+      document.getElementById('qrTitle').textContent = `ยอดจ่าย: ${person.name}`;
+      document.getElementById('qrAmount').textContent = `${fmt(person.amount)} บาท`;
+      const qrBox = document.getElementById('qrcode');
+      qrBox.innerHTML = '';
+
+      if (!pp) {
+        qrBox.innerHTML = '<div style="color:#dc2626; font-size:0.9rem;">กรุณากรอกเบอร์ PromptPay ด้านบนก่อนครับ</div>';
+      } else {
+        const payload = generatePromptPayPayload(pp, person.amount);
+        new QRCode(qrBox, { text: payload, width: 200, height: 200 });
+      }
+      document.getElementById('qrModal').classList.add('show');
+    }
+    function closeQR() {
+      document.getElementById('qrModal').classList.remove('show');
+    }
+
+    /* Canvas Bill PNG */
+    function downloadCanvas(canvas, filename) {
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadGroupBill() {
+      const res = getCalculation();
+      const canvas = document.getElementById('billCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = 600;
+      const h = 220 + res.items.length * 46;
+      canvas.width = w; canvas.height = h;
+
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('สรุปบิลหารค่าข้าว & Mixers', 40, 60);
+
+      ctx.fillStyle = '#64748b'; ctx.font = '18px sans-serif';
+      ctx.fillText(`อาหาร: ${fmt(res.food)} | Mixers: ${fmt(res.drink)} | สุขภาพ: ${fmt(res.healthy)}`, 40, 100);
+      ctx.fillStyle = '#2563eb'; ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(`ยอดรวมทั้งหมด: ${fmt(res.grandTotal)} บาท`, 40, 138);
+
+      ctx.strokeStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(40, 160); ctx.lineTo(w-40, 160); ctx.stroke();
+
+      let y = 200;
+      res.items.forEach(it => {
+        ctx.fillStyle = '#0f172a'; ctx.font = '20px sans-serif';
+        ctx.fillText(it.name, 40, y);
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${fmt(it.amount)} บาท`, w - 40, y);
+        ctx.textAlign = 'left';
+        y += 42;
+      });
+
+      downloadCanvas(canvas, 'bill-summary.png');
+    }
+
+    function downloadCurrentPersonBill() {
+      if (!currentBillPerson) return;
+      const p = currentBillPerson;
+      const canvas = document.getElementById('billCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 500; canvas.height = 300;
+
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 500, 300);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(`บิลของ: ${p.name}`, 40, 60);
+
+      ctx.font = '20px sans-serif'; ctx.fillStyle = '#475569';
+      if (mode === 'member') {
+        ctx.fillText(`ค่าอาหาร: ${fmt(p.food)} บาท`, 40, 110);
+        ctx.fillText(`มิกเซอร์ (Mixers): ${fmt(p.drink)} บาท`, 40, 145);
+        ctx.fillText(`เครื่องดื่มสุขภาพ: ${fmt(p.healthy)} บาท`, 40, 180);
+      }
+      ctx.fillStyle = '#2563eb'; ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(`ยอดที่ต้องโอน: ${fmt(p.amount)} บาท`, 40, 240);
+
+      downloadCanvas(canvas, `bill-${p.name}.png`);
+    }
+
+    renderMembers();
+    calculate();
+  </script>
+</body>
+</html>

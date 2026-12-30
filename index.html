@@ -142,7 +142,18 @@
     .history-title { font-weight: 700; font-size: 0.92rem; color: var(--text); }
     .history-date { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
     .history-total { font-weight: 700; font-size: 1rem; color: var(--primary); white-space: nowrap; }
-    .history-detail { font-size: 0.83rem; color: #334155; margin-bottom: 10px; line-height: 1.45; }
+    .history-cats {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600;
+    }
+    .cat-pill {
+      padding: 2px 8px; border-radius: 99px; background: #fff; border: 1px solid var(--border);
+    }
+    .cat-pill.food { color: var(--food); border-color: #fed7aa; background: #fff7ed; }
+    .cat-pill.drink { color: var(--drink); border-color: #bae6fd; background: #f0f9ff; }
+    .cat-pill.healthy { color: var(--healthy); border-color: #a7f3d0; background: #ecfdf5; }
+    .history-detail { font-size: 0.82rem; color: #334155; margin-bottom: 10px; line-height: 1.5; }
+    .history-person-line { margin-bottom: 4px; }
+    .history-person-sub { color: var(--muted); font-size: 0.76rem; }
     .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
@@ -406,7 +417,7 @@
     let items = [];
     let summaryLines = [];
     let ppTargets = [];
-    let lastBillData = { title: '', rows: [], grandTotal: 0, qrAmount: 0 };
+    let lastBillData = { title: '', rows: [], grandTotal: 0, qrAmount: 0, categories: null };
     let lastBillDataUrl = '';
     let lastBillFilename = 'bill-summary.png';
 
@@ -699,7 +710,7 @@
         document.getElementById('summary-content').innerHTML = `<p style="font-size:0.9rem; color:var(--muted); margin:0;">กรุณากรอกจำนวนคนด้านบนแล้วกด <strong>"สรุปยอด"</strong></p>`;
         summaryLines = [];
         ppTargets = [];
-        lastBillData = { title: '', rows: [], grandTotal: 0, qrAmount: 0 };
+        lastBillData = { title: '', rows: [], grandTotal: 0, qrAmount: 0, categories: null };
         return;
       }
 
@@ -727,7 +738,8 @@
         title: `สรุปบิล (หารเท่ากัน ${count} คน)`,
         rows: [{ name: `ตกคนละ (${count} คน)`, amount: perPerson }],
         grandTotal: total,
-        qrAmount: perPerson
+        qrAmount: perPerson,
+        categories: null
       };
     }
 
@@ -774,16 +786,27 @@
     function calcItemized() {
       const activeNames = getActiveNames();
       const totals = {};
-      activeNames.forEach(p => totals[p] = 0);
+      const personCats = {};
+      activeNames.forEach(p => {
+        totals[p] = 0;
+        personCats[p] = { food: 0, drink: 0, healthy: 0 };
+      });
+      const catTotals = { food: 0, drink: 0, healthy: 0 };
       let grandTotal = 0;
 
       items.forEach(item => {
         const validWho = item.who.filter(p => activeNames.includes(p));
         if (validWho.length > 0) {
           grandTotal += item.price;
+          if (catTotals[item.type] !== undefined) {
+            catTotals[item.type] += item.price;
+          }
           const share = item.price / validWho.length;
           validWho.forEach(p => {
             totals[p] += share;
+            if (personCats[p] && personCats[p][item.type] !== undefined) {
+              personCats[p][item.type] += share;
+            }
           });
         }
       });
@@ -791,20 +814,40 @@
       document.getElementById('grand-total').textContent = fmt(grandTotal) + ' ฿';
 
       summaryLines = [`สรุปค่าอาหาร & มิกเซอร์`];
+      if (catTotals.food > 0) summaryLines.push(`• ค่าอาหารรวม: ${fmt(catTotals.food)} บาท`);
+      if (catTotals.drink > 0) summaryLines.push(`• ค่ามิกเซอร์รวม: ${fmt(catTotals.drink)} บาท`);
+      if (catTotals.healthy > 0) summaryLines.push(`• เครื่องดื่มเพื่อสุขภาพรวม: ${fmt(catTotals.healthy)} บาท`);
+
       ppTargets = [];
       const billRows = [];
 
       const rows = activeNames.map(p => {
         const finalAmt = totals[p];
-        summaryLines.push(`- ${p}: ${fmt(finalAmt)} บาท`);
-        billRows.push({ name: p, amount: finalAmt });
+        const pc = personCats[p];
+        const parts = [];
+        if (pc.food > 0) parts.push(`อาหาร ${fmt(pc.food)}`);
+        if (pc.drink > 0) parts.push(`มิกเซอร์ ${fmt(pc.drink)}`);
+        if (pc.healthy > 0) parts.push(`สุขภาพ ${fmt(pc.healthy)}`);
+        const detailLine = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+
+        summaryLines.push(`- ${p}: ${fmt(finalAmt)} บาท${detailLine}`);
+        billRows.push({
+          name: p,
+          amount: finalAmt,
+          food: pc.food,
+          drink: pc.drink,
+          healthy: pc.healthy
+        });
         if (finalAmt > 0) {
           ppTargets.push({ label: `QR ${p} (${fmt(finalAmt)} ฿)`, amount: finalAmt });
         }
         const safeName = p.replace(/'/g, "\\'");
         return `
           <div class="summary-row">
-            <span>${p}</span>
+            <div>
+              <span>${p}</span>
+              ${parts.length > 0 ? `<div style="font-size:0.76rem; color:var(--muted); margin-top:2px;">${parts.join(' • ')}</div>` : ''}
+            </div>
             <div class="summary-right">
               <span class="amount">${fmt(finalAmt)} ฿</span>
               <button class="btn btn-dark btn-sm" onclick="openPersonBill('${safeName}')">ปริ้นบิล</button>
@@ -819,7 +862,8 @@
         title: 'สรุปบิลค่าอาหาร & มิกเซอร์',
         rows: billRows,
         grandTotal,
-        qrAmount: 0
+        qrAmount: 0,
+        categories: catTotals
       };
     }
 
@@ -908,6 +952,7 @@
         title: lastBillData.title,
         grandTotal: lastBillData.grandTotal,
         qrAmount: lastBillData.qrAmount || 0,
+        categories: lastBillData.categories || null,
         rows: lastBillData.rows,
         textSummary: linesToSave.join('\n')
       };
@@ -933,7 +978,24 @@
 
       clearBtn.classList.remove('hidden');
       listEl.innerHTML = history.map(item => {
-        const detailText = item.rows.map(r => `${r.name}: ${fmt(r.amount)} ฿`).join(' • ');
+        let catsHtml = '';
+        if (item.categories) {
+          const pills = [];
+          if (item.categories.food > 0) pills.push(`<span class="cat-pill food">ค่าอาหาร ${fmt(item.categories.food)} ฿</span>`);
+          if (item.categories.drink > 0) pills.push(`<span class="cat-pill drink">ค่ามิกเซอร์ ${fmt(item.categories.drink)} ฿</span>`);
+          if (item.categories.healthy > 0) pills.push(`<span class="cat-pill healthy">เพื่อสุขภาพ ${fmt(item.categories.healthy)} ฿</span>`);
+          if (pills.length > 0) catsHtml = `<div class="history-cats">${pills.join('')}</div>`;
+        }
+
+        const detailHtml = item.rows.map(r => {
+          const sub = [];
+          if (r.food > 0) sub.push(`อาหาร ${fmt(r.food)}`);
+          if (r.drink > 0) sub.push(`มิกเซอร์ ${fmt(r.drink)}`);
+          if (r.healthy > 0) sub.push(`เพื่อสุขภาพ ${fmt(r.healthy)}`);
+          const subText = sub.length > 0 ? ` <span class="history-person-sub">(${sub.join(', ')})</span>` : '';
+          return `<div class="history-person-line">• <strong>${r.name}</strong>: ${fmt(r.amount)} ฿${subText}</div>`;
+        }).join('');
+
         return `
           <div class="history-item">
             <div class="history-top">
@@ -943,7 +1005,8 @@
               </div>
               <div class="history-total">${fmt(item.grandTotal)} ฿</div>
             </div>
-            <div class="history-detail">${detailText}</div>
+            ${catsHtml}
+            <div class="history-detail">${detailHtml}</div>
             <div class="history-actions">
               <button class="btn btn-dark btn-sm" onclick="openHistoryBill(${item.id})">ดูรูปบิล</button>
               <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
@@ -961,7 +1024,8 @@
         title: item.title,
         rows: item.rows,
         grandTotal: item.grandTotal,
-        qrAmount: item.qrAmount || 0
+        qrAmount: item.qrAmount || 0,
+        categories: item.categories || null
       }, `บิลย้อนหลัง (${item.dateStr})`, `bill-history-${item.id}.png`);
     }
 
@@ -1001,10 +1065,13 @@
       const canvas = document.getElementById('bill-canvas');
       const ctx = canvas.getContext('2d');
 
+      const hasCatSummary = billData.categories && (billData.categories.food > 0 || billData.categories.drink > 0 || billData.categories.healthy > 0);
+      const catSummaryH = hasCatSummary ? 52 : 0;
+
       const W = 720;
       const pad = 48;
-      const rowH = 58;
-      const headerH = 160;
+      const rowH = 66;
+      const headerH = 160 + catSummaryH;
       const rowsH = billData.rows.length * rowH;
       const totalH = 100;
       const qrSectionH = (ppRaw || qrCanvas) ? (qrCanvas ? qrSize + 100 : 70) : 20;
@@ -1036,6 +1103,17 @@
       ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.fillText(`วันที่: ${dateStr}`, W / 2, 118);
 
+      // ยอดรวมแยกตามหมวดหมู่ (ถ้ามี)
+      if (hasCatSummary) {
+        const cParts = [];
+        if (billData.categories.food > 0) cParts.push(`อาหาร ${fmt(billData.categories.food)}`);
+        if (billData.categories.drink > 0) cParts.push(`มิกเซอร์ ${fmt(billData.categories.drink)}`);
+        if (billData.categories.healthy > 0) cParts.push(`เพื่อสุขภาพ ${fmt(billData.categories.healthy)}`);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(cParts.join('  |  '), W / 2, 158);
+      }
+
       // เส้นประคั่น
       let y = headerH;
       ctx.strokeStyle = '#cbd5e1';
@@ -1049,11 +1127,21 @@
 
       // รายการ
       billData.rows.forEach((r, idx) => {
-        const rowY = y + idx * rowH + 30;
+        const rowY = y + idx * rowH + 28;
         ctx.textAlign = 'left';
         ctx.fillStyle = '#1e293b';
         ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.fillText(`${r.name}`, pad, rowY);
+
+        const sub = [];
+        if (r.food > 0) sub.push(`อาหาร ${fmt(r.food)}`);
+        if (r.drink > 0) sub.push(`มิกเซอร์ ${fmt(r.drink)}`);
+        if (r.healthy > 0) sub.push(`สุขภาพ ${fmt(r.healthy)}`);
+        if (sub.length > 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.fillText(sub.join(' • '), pad, rowY + 24);
+        }
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#2563eb';
@@ -1161,7 +1249,8 @@
         title: `บิลของคุณ: ${personName}`,
         rows: personRows,
         grandTotal: personTotal,
-        qrAmount: personTotal
+        qrAmount: personTotal,
+        categories: null
       };
       renderBillCanvas(billData, `บิลของ ${personName}`, `bill-${personName}-${Date.now()}.png`);
     }

@@ -136,6 +136,7 @@
     .history-item {
       border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #f8fafc;
     }
+    .history-item.editing { border-color: var(--primary); background: #eff6ff; }
     .history-item:last-child { margin-bottom: 0; }
     .history-top {
       display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;
@@ -156,6 +157,12 @@
     .history-person-line { margin-bottom: 4px; }
     .history-person-sub { color: var(--muted); font-size: 0.76rem; }
     .history-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .edit-banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #fef3c7; border: 1px solid #fcd34d; color: #92400e;
+      border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.82rem; font-weight: 600;
+    }
 
     /* สไตล์รูปแนบในประวัติบิล */
     .history-receipts {
@@ -239,13 +246,6 @@
     }
 
     /* ===== สไตล์ UI แนบรูปบิล (สูงสุด 3 รูป + ปุ่มกล้อง) ===== */
-    .receipt-section {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-top: 12px;
-    }
     .receipt-header {
       display: flex;
       justify-content: space-between;
@@ -253,8 +253,8 @@
       margin-bottom: 10px;
     }
     .receipt-title {
-      font-size: 0.9rem;
-      font-weight: 600;
+      font-size: 0.95rem;
+      font-weight: 700;
       color: var(--text);
     }
     .receipt-count {
@@ -274,7 +274,7 @@
       aspect-ratio: 1 / 1;
       border: 2px dashed #cbd5e1;
       border-radius: 10px;
-      background: #fff;
+      background: #f8fafc;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -309,7 +309,7 @@
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
-      background: #fff;
+      background: #f8fafc;
     }
     .receipt-thumb-box img {
       width: 100%;
@@ -391,6 +391,11 @@
       <button class="tab-btn" onclick="switchTab('itemized')">หารตามสมาชิก</button>
     </div>
 
+    <div id="edit-banner" class="edit-banner hidden">
+      <span id="edit-banner-text">กำลังแก้ไขบิลย้อนหลัง</span>
+      <button type="button" class="btn btn-sm btn-danger" onclick="cancelEditHistory()">ยกเลิกแก้</button>
+    </div>
+
     <!-- โหมด 1: หารเท่ากัน -->
     <div id="tab-equal" class="card">
       <div class="row">
@@ -451,12 +456,33 @@
       </div>
     </div>
 
-    <!-- ปุ่มสรุปยอด -->
+    <!-- ปุ่มสรุปยอด (กดแล้วบันทึกเข้าประวัติอัตโนมัติ) -->
     <div class="card">
-      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAll()">สรุปยอด</button>
+      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
     </div>
 
-    <!-- รวมช่องสรุปยอด + พร้อมเพย์ QR Code + แนบรูปบิล -->
+    <!-- กล่องแนบรูปบิล / สลิป (อยู่ใต้ปุ่มสรุปยอด) -->
+    <div class="card" style="padding: 14px 16px;">
+      <div class="receipt-header">
+        <span class="receipt-title">แนบรูปบิล / สลิป</span>
+        <span class="receipt-count" id="receiptCount">0/3 รูป</span>
+      </div>
+      <div class="receipt-grid" id="receiptGrid">
+        <label class="receipt-add-btn camera" id="receiptCameraBtn">
+          <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" hidden>
+          <span class="receipt-plus">📷</span>
+          <span class="receipt-add-text">ถ่ายรูปบิล</span>
+        </label>
+        <label class="receipt-add-btn" id="receiptAddBtn">
+          <input type="file" id="receiptInput" accept="image/*" multiple hidden>
+          <span class="receipt-plus">+</span>
+          <span class="receipt-add-text">อัลบั้ม</span>
+        </label>
+      </div>
+      <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
+    </div>
+
+    <!-- รวมช่องสรุปยอด + พร้อมเพย์ QR Code -->
     <div class="card" id="summary-card">
       <h2>สรุปยอดที่ต้องจ่าย & QR พร้อมเพย์</h2>
       <div id="summary-content">
@@ -472,30 +498,9 @@
       <label>เลขพร้อมเพย์ (แนบในข้อความสรุป & QR ในบิล)</label>
       <input type="tel" id="pp-id" placeholder="เบอร์โทร หรือ เลขบัตรประชาชน" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" oninput="savePP()" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePP(); this.blur();}">
 
-      <!-- กล่องแนบรูปบิล / สลิป (สูงสุด 3 รูป + ถ่ายรูปด้วยกล้อง) -->
-      <div class="receipt-section">
-        <div class="receipt-header">
-          <span class="receipt-title">แนบรูปบิล / สลิป</span>
-          <span class="receipt-count" id="receiptCount">0/3 รูป</span>
-        </div>
-        <div class="receipt-grid" id="receiptGrid">
-          <label class="receipt-add-btn camera" id="receiptCameraBtn">
-            <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" hidden>
-            <span class="receipt-plus">📷</span>
-            <span class="receipt-add-text">ถ่ายรูปบิล</span>
-          </label>
-          <label class="receipt-add-btn" id="receiptAddBtn">
-            <input type="file" id="receiptInput" accept="image/*" multiple hidden>
-            <span class="receipt-plus">+</span>
-            <span class="receipt-add-text">อัลบั้ม</span>
-          </label>
-        </div>
-        <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
-      </div>
-
       <button class="btn btn-success" style="margin-top: 12px;" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
       <button class="btn btn-dark" style="margin-top: 8px;" onclick="openBillImage()">ปริ้นบิลรวม (รูปภาพ + QR)</button>
-      <button class="btn btn-outline" style="margin-top: 8px;" onclick="saveBillToHistory()">บันทึกบิลนี้เข้าประวัติ</button>
+      <button class="btn btn-outline" style="margin-top: 8px;" onclick="summarizeAndSaveHistory()">บันทึก / อัปเดตบิลนี้เข้าประวัติ</button>
 
       <div style="margin-top: 14px;">
         <label style="margin-bottom: 4px;">สร้าง QR Code เพื่อนสแกนจ่าย:</label>
@@ -601,6 +606,7 @@
     let lastBillDataUrl = '';
     let lastBillFilename = 'bill-summary.png';
     let attachedReceipts = []; // เก็บ { blob, url }
+    let editingHistoryId = null;
 
     const labelMap = {
       food: 'ค่าอาหาร',
@@ -813,7 +819,6 @@
       }
     }
 
-    // ฟังก์ชันสร้าง PromptPay EMVCo Payload ในตัว (รองรับเบอร์โทร 10 หลัก และบัตร ปชช. 13 หลัก)
     function crc16(str) {
       let crc = 0xFFFF;
       for (let i = 0; i < str.length; i++) {
@@ -857,7 +862,6 @@
       return payload + crc16(payload);
     }
 
-    // สร้าง QR เป็น Canvas บนเครื่องโดยตรง (ไม่ติด CORS)
     function createQRCanvas(ppId, amount, size) {
       return new Promise((resolve) => {
         const payload = generatePromptPayPayload(ppId, amount);
@@ -940,7 +944,7 @@
         e.preventDefault();
         if (action === 'submit') {
           e.target.blur();
-          summarizeAll();
+          summarizeAndSaveHistory();
         } else {
           document.getElementById(action).focus();
         }
@@ -1280,7 +1284,7 @@
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
 
-    // ---- ระบบประวัติบิลย้อนหลัง (localStorage + รูปจาก IndexedDB) ----
+    // ---- ระบบประวัติบิลย้อนหลัง (localStorage + รูปจาก IndexedDB + แก้ไขได้) ----
     function getHistory() {
       try {
         return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -1293,25 +1297,56 @@
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
     }
 
-    async function saveBillToHistory() {
+    function updateEditBanner() {
+      const banner = document.getElementById('edit-banner');
+      const textEl = document.getElementById('edit-banner-text');
+      if (editingHistoryId) {
+        const item = getHistory().find(x => x.id === editingHistoryId);
+        textEl.textContent = `กำลังแก้ไขบิล: ${item ? item.dateStr : editingHistoryId}`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function cancelEditHistory() {
+      editingHistoryId = null;
+      clearReceipts();
+      updateEditBanner();
+      renderHistory();
+      showToast('ยกเลิกการแก้ไขแล้ว');
+    }
+
+    async function summarizeAndSaveHistory() {
       summarizeAll();
       if (!lastBillData.rows || lastBillData.rows.length === 0 || lastBillData.grandTotal <= 0) {
-        alert('ยังไม่มีข้อมูลบิล กรุณากรอกข้อมูลและกดสรุปยอดก่อนครับ');
+        alert('กรุณากรอกยอดหรือรายการบิลก่อนสรุปยอดครับ');
         return;
       }
 
+      const history = getHistory();
+      const isUpdating = editingHistoryId !== null;
+      const billId = isUpdating ? editingHistoryId : Date.now();
+      const existing = history.find(x => x.id === billId);
+
       const now = new Date();
-      const billId = Date.now();
-      const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) +
-        ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const dateStr =
+        now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) +
+        ' ' +
+        now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
       const ppVal = document.getElementById('pp-id').value.trim();
       const linesToSave = [...summaryLines];
       if (ppVal) linesToSave.push(`พร้อมเพย์: ${ppVal}`);
 
       const blobs = attachedReceipts.map(x => x.blob);
+      let finalReceiptCount = existing ? (existing.receiptCount || 0) : 0;
+
       if (blobs.length > 0) {
         try {
+          await deleteReceiptsForBill(billId).catch(() => {});
           await saveReceiptsForBill(billId, blobs);
+          finalReceiptCount = blobs.length;
         } catch (err) {
           console.error('บันทึกรูปไม่สำเร็จ:', err);
         }
@@ -1319,19 +1354,25 @@
 
       const entry = {
         id: billId,
-        dateStr,
+        dateStr: isUpdating && existing ? `${existing.dateStr} (แก้ล่าสุด ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })})` : dateStr,
         mode,
+        eqTotal: mode === 'equal' ? (parseFloat(document.getElementById('eq-total').value) || 0) : 0,
+        eqPeople: mode === 'equal' ? (parseInt(document.getElementById('eq-people').value) || 0) : 0,
+        people: JSON.parse(JSON.stringify(people)),
+        items: JSON.parse(JSON.stringify(items)),
         title: lastBillData.title,
         grandTotal: lastBillData.grandTotal,
         qrAmount: lastBillData.qrAmount || 0,
         categories: lastBillData.categories || null,
         rows: lastBillData.rows,
         textSummary: linesToSave.join('\n'),
-        receiptCount: blobs.length
+        receiptCount: finalReceiptCount
       };
 
-      const history = getHistory();
-      history.unshift(entry);
+      const idx = history.findIndex(x => x.id === billId);
+      if (idx >= 0) history[idx] = entry;
+      else history.unshift(entry);
+
       if (history.length > 50) {
         const removed = history.splice(50);
         for (const r of removed) {
@@ -1339,9 +1380,51 @@
         }
       }
       setHistory(history);
+
+      editingHistoryId = null;
       clearReceipts();
+      updateEditBanner();
       renderHistory();
-      showToast('บันทึกเข้าประวัติแล้ว!');
+      showToast(isUpdating ? 'อัปเดตบิลในประวัติแล้ว!' : 'สรุปและบันทึกประวัติแล้ว!');
+    }
+
+    async function editHistoryBill(id) {
+      const item = getHistory().find(x => x.id === id);
+      if (!item) return;
+
+      editingHistoryId = item.id;
+      updateEditBanner();
+
+      if (Array.isArray(item.people) && item.people.length > 0) {
+        people = JSON.parse(JSON.stringify(item.people));
+      }
+      items = Array.isArray(item.items) ? JSON.parse(JSON.stringify(item.items)) : [];
+
+      mode = item.mode || 'equal';
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', (i === 0 && mode === 'equal') || (i === 1 && mode === 'itemized'));
+      });
+      document.getElementById('tab-equal').classList.toggle('hidden', mode !== 'equal');
+      document.getElementById('tab-itemized').classList.toggle('hidden', mode !== 'itemized');
+
+      if (mode === 'equal') {
+        document.getElementById('eq-total').value = item.eqTotal || item.grandTotal || '';
+        const m = (item.title || '').match(/(\d+)\s*คน/);
+        document.getElementById('eq-people').value = item.eqPeople || (m ? m[1] : '');
+      }
+
+      clearReceipts();
+      const rows = await getReceiptsForBill(item.id).catch(() => []);
+      for (const r of rows.slice(0, MAX_RECEIPT_IMAGES)) {
+        attachedReceipts.push({ blob: r.blob, url: URL.createObjectURL(r.blob) });
+      }
+      renderReceiptGrid();
+      renderListsOnly();
+      summarizeAll();
+      renderHistory();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('โหลดบิลขึ้นมาแก้ไขแล้ว — แก้เสร็จกด "สรุปยอด"');
     }
 
     async function loadHistoryReceipts(billId, containerEl) {
@@ -1394,8 +1477,10 @@
           return `<div class="history-person-line">• <strong>${r.name}</strong>: ${fmt(r.amount)} ฿${subText}</div>`;
         }).join('');
 
+        const isEditingThis = editingHistoryId === item.id;
+
         return `
-          <div class="history-item">
+          <div class="history-item ${isEditingThis ? 'editing' : ''}">
             <div class="history-top">
               <div>
                 <div class="history-title">${item.title}</div>
@@ -1407,6 +1492,7 @@
             <div class="history-detail">${detailHtml}</div>
             ${item.receiptCount > 0 ? `<div class="history-receipts" data-bill-id="${item.id}"></div>` : ''}
             <div class="history-actions">
+              <button class="btn btn-outline btn-sm" onclick="editHistoryBill(${item.id})">${isEditingThis ? 'กำลังแก้' : 'แก้ไข'}</button>
               <button class="btn btn-dark btn-sm" onclick="openHistoryBill(${item.id})">ดูรูปบิล</button>
               <button class="btn btn-outline btn-sm" onclick="copyHistoryText(${item.id})">คัดลอก</button>
               <button class="btn btn-danger btn-sm" onclick="deleteHistoryItem(${item.id})">ลบ</button>
@@ -1443,6 +1529,10 @@
 
     async function deleteHistoryItem(id) {
       if (!confirm('ต้องการลบบิลนี้ออกจากประวัติไหมครับ?')) return;
+      if (editingHistoryId === id) {
+        editingHistoryId = null;
+        updateEditBanner();
+      }
       const updated = getHistory().filter(x => x.id !== id);
       setHistory(updated);
       await deleteReceiptsForBill(id).catch(() => {});
@@ -1452,6 +1542,8 @@
 
     async function clearAllHistory() {
       if (!confirm('ต้องการล้างประวัติบิลทั้งหมดไหมครับ?')) return;
+      editingHistoryId = null;
+      updateEditBanner();
       setHistory([]);
       await clearAllReceiptsDB().catch(() => {});
       renderHistory();

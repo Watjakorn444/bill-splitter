@@ -512,12 +512,7 @@
       </div>
     </div>
 
-    <!-- ปุ่มสรุปยอด (กดแล้วบันทึกเข้าประวัติอัตโนมัติ) -->
-    <div class="card">
-      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
-    </div>
-
-    <!-- กล่องแนบรูปบิล / สลิป (อยู่ใต้ปุ่มสรุปยอด) -->
+    <!-- กล่องแนบรูปบิล / สลิป (อยู่ก่อนปุ่มสรุปยอด) -->
     <div class="card" style="padding: 14px 16px;">
       <div class="receipt-header">
         <span class="receipt-title">แนบรูปบิล / สลิป</span>
@@ -536,6 +531,11 @@
         </label>
       </div>
       <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
+    </div>
+
+    <!-- ปุ่มสรุปยอด (กดแล้วบันทึกเข้าประวัติอัตโนมัติ) -->
+    <div class="card">
+      <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
     </div>
 
     <!-- รวมช่องสรุปยอด + พร้อมเพย์ QR Code -->

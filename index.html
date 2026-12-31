@@ -474,7 +474,7 @@
       <hr class="divider">
 
       <button class="btn btn-success" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
-      <button class="btn btn-outline" style="margin-top: 8px;" onclick="summarizeAndSaveHistory()">บันทึก / อัปเดตบิลนี้เข้าประวัติ</button>
+      <button id="update-history-btn" class="btn btn-outline hidden" style="margin-top: 8px;" onclick="summarizeAndSaveHistory()">อัปเดตบิลเข้าประวัติ</button>
 
       <div style="margin-top: 14px;">
         <label style="margin-bottom: 4px;">สร้าง QR Code เพื่อนสแกนจ่าย:</label>
@@ -1191,11 +1191,16 @@
 
     function updateEditBanner() {
       const banner = document.getElementById('edit-banner');
+      const updateBtn = document.getElementById('update-history-btn');
       if (editingHistoryId) {
         const item = getHistory().find(x => x.id === editingHistoryId);
         document.getElementById('edit-banner-text').textContent = `กำลังแก้ไขบิล: ${item ? item.dateStr : editingHistoryId}`;
         banner.classList.remove('hidden');
-      } else banner.classList.add('hidden');
+        updateBtn?.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+        updateBtn?.classList.add('hidden');
+      }
     }
 
     function cancelEditHistory() {
@@ -1588,6 +1593,7 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast('บันทึกรูปภาพแล้ว!');
     }
 
+    updateEditBanner();
     renderListsOnly();
     renderHistory();
 

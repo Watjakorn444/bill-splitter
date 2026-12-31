@@ -30,13 +30,48 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      margin: 0; padding: 16px; background: var(--bg); color: var(--text);
-      padding-bottom: 40px;
+      margin: 0; padding: 56px 16px 40px; background: var(--bg); color: var(--text);
     }
     .container { max-width: 520px; margin: 0 auto; }
     header { text-align: center; margin-bottom: 16px; }
     header h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
     header p { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+
+    /* ปุ่มเปิดเมนูสไลด์ข้าง */
+    .menu-btn {
+      position: fixed; top: 14px; left: 14px; z-index: 90;
+      width: 40px; height: 40px; border: 1px solid var(--border);
+      border-radius: 12px; background: #fff; color: var(--text);
+      font-size: 1.2rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .menu-btn:active { transform: scale(0.96); }
+
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 150;
+    }
+    .drawer-panel {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 260px; max-width: 80vw;
+      background: #fff; padding: 20px 16px; z-index: 160;
+      box-shadow: 8px 0 28px rgba(15, 23, 42, 0.18);
+      display: flex; flex-direction: column; gap: 10px;
+      transform: translateX(-100%); transition: transform 0.22s ease;
+    }
+    .drawer-panel.open { transform: translateX(0); }
+    .drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px;
+    }
+    .drawer-nav-btn {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--text); font-size: 0.98rem; font-weight: 700;
+      text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    }
+    .drawer-nav-btn.primary {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+    .drawer-nav-btn:active { transform: scale(0.99); }
 
     .tabs {
       display: flex; background: #e2e8f0; border-radius: 12px; padding: 4px; margin-bottom: 16px;
@@ -332,6 +367,17 @@
   </style>
 </head>
 <body>
+  <button type="button" class="menu-btn" id="menuBtn" onclick="openDrawer()" aria-label="เปิดเมนู">☰</button>
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" onclick="closeDrawer()"></div>
+  <aside id="drawer-panel" class="drawer-panel" aria-label="เมนูหลัก">
+    <div class="drawer-head">
+      <strong>เมนู</strong>
+      <button type="button" class="numpad-close" onclick="closeDrawer()">ปิด</button>
+    </div>
+    <button type="button" class="drawer-nav-btn primary" onclick="closeDrawer(); startNewBill();">+ บิลใหม่</button>
+    <button type="button" class="drawer-nav-btn" onclick="closeDrawer(); goToHistory();">ประวัติ</button>
+  </aside>
+
   <div class="container">
     <header>
       <h1>คิดเงินครับพี่</h1>
@@ -588,6 +634,56 @@
     const ppInputEl = document.getElementById('pp-id');
     ppInputEl.value = localStorage.getItem('bill_pp_id') || '';
 
+    // ===== เมนูสไลด์ข้าง (Drawer) =====
+    function openDrawer() {
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('drawer-panel').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('drawer-panel').classList.remove('open');
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+    }
+    function goToHistory() {
+      const el = document.getElementById('history-card');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function startNewBill() {
+      if (editingHistoryId !== null && !confirm('ออกจากโหมดแก้ไขและเริ่มบิลใหม่เลยไหมครับ?')) return;
+      editingHistoryId = null;
+      items = [];
+      mergedSelectedNames = [];
+      currentMergedBill = null;
+      document.getElementById('eq-total').value = '';
+      document.getElementById('eq-people').value = '';
+      ['food', 'drink', 'healthy'].forEach(t => {
+        const el = document.getElementById(`${t}-price`);
+        if (el) el.value = '';
+      });
+      clearReceipts();
+      hideQR();
+      updateEditBanner();
+      renderListsOnly();
+      summarizeAll();
+      renderHistory();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('เริ่มบิลใหม่แล้ว');
+    }
+    function syncMenuBtnVisibility() {
+      const menuBtn = document.getElementById('menuBtn');
+      const numpadOpen = !document.getElementById('numpad-modal').classList.contains('hidden');
+      const billOpen = !document.getElementById('bill-modal').classList.contains('hidden');
+      const receiptOpen = !document.getElementById('receiptModal').hidden;
+      menuBtn.classList.toggle('hidden', numpadOpen || billOpen || receiptOpen);
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDrawer();
+        closeBillModal();
+        document.getElementById('receiptModal').hidden = true;
+        syncMenuBtnVisibility();
+      }
+    });
+
     function updatePPStatus() {
       const clean = ppInputEl.value.replace(/[^0-9]/g, '');
       const badge = document.getElementById('pp-status');
@@ -703,6 +799,7 @@
     function openReceiptModal(url) {
       receiptModalImg.src = url;
       receiptModal.hidden = false;
+      syncMenuBtnVisibility();
     }
 
     function renderReceiptGrid() {
@@ -765,8 +862,8 @@
 
     receiptInput.addEventListener('change', (e) => handleIncomingReceiptFiles(e.target.files, receiptInput));
     receiptCameraInput.addEventListener('change', (e) => handleIncomingReceiptFiles(e.target.files, receiptCameraInput));
-    receiptModalClose.addEventListener('click', () => { receiptModal.hidden = true; });
-    receiptModal.addEventListener('click', (e) => { if (e.target === receiptModal) receiptModal.hidden = true; });
+    receiptModalClose.addEventListener('click', () => { receiptModal.hidden = true; syncMenuBtnVisibility(); });
+    receiptModal.addEventListener('click', (e) => { if (e.target === receiptModal) { receiptModal.hidden = true; syncMenuBtnVisibility(); } });
 
     function safeCalc(expr) {
       if (!expr) return NaN;
@@ -823,11 +920,13 @@
       document.getElementById('numpad-title').textContent = `กรอกราคา: ${labelMap[type]}`;
       updateNumpadDisplay();
       document.getElementById('numpad-modal').classList.remove('hidden');
+      syncMenuBtnVisibility();
     }
     function closeNumpad() {
       if (activeNumpadType) document.getElementById(`${activeNumpadType}-price`).value = npExpr;
       document.getElementById('numpad-modal').classList.add('hidden');
       activeNumpadType = null;
+      syncMenuBtnVisibility();
     }
     function npInput(ch) { npExpr += ch; updateNumpadDisplay(); }
     function npBackspace() { npExpr = npExpr.slice(0, -1); updateNumpadDisplay(); }
@@ -841,6 +940,7 @@
         npExpr = '';
         document.getElementById('numpad-modal').classList.add('hidden');
         activeNumpadType = null;
+        syncMenuBtnVisibility();
       }
     }
     function updateNumpadDisplay() {
@@ -1517,6 +1617,7 @@
       document.getElementById('bill-modal-title').textContent = 'รูปภาพบิลย้อนหลัง';
       document.getElementById('bill-preview-img').src = lastBillDataUrl;
       document.getElementById('bill-modal').classList.remove('hidden');
+      syncMenuBtnVisibility();
     }
 
     async function openHistoryPersonQR(billId, personName) {
@@ -1727,6 +1828,7 @@
       document.getElementById('bill-modal-title').textContent = modalTitle;
       document.getElementById('bill-preview-img').src = lastBillDataUrl;
       document.getElementById('bill-modal').classList.remove('hidden');
+      syncMenuBtnVisibility();
     }
 
     function openPersonBill(personName) {
@@ -1745,7 +1847,7 @@
       renderBillCanvas({ title: `บิลของคุณ: ${personName}`, rows: personRows, grandTotal: personTotal, qrAmount: personTotal, categories: null }, `บิลของ ${personName}`, `bill-${personName}-${Date.now()}.png`);
     }
 
-    function closeBillModal() { document.getElementById('bill-modal').classList.add('hidden'); }
+    function closeBillModal() { document.getElementById('bill-modal').classList.add('hidden'); syncMenuBtnVisibility(); }
     function downloadBillImage() {
       if (!lastBillDataUrl) return;
       const a = document.createElement('a'); a.href = lastBillDataUrl; a.download = lastBillFilename;

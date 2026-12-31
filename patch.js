@@ -15,6 +15,37 @@
         *, html, body, button, input, select, textarea {
           font-family: "Athiti", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
+        html {
+          font-size: 112%;
+        }
+        body {
+          font-size: 1.06rem;
+          line-height: 1.45;
+        }
+        header h1 {
+          font-size: 1.75rem !important;
+        }
+        header p, label, .receipt-hint, .history-date, .history-person-sub, .merge-sub {
+          font-size: 0.98rem !important;
+        }
+        .card h2, .sub-title, .history-modal-title, .history-title {
+          font-size: 1.15rem !important;
+        }
+        .btn, .tab-btn, .drawer-nav-btn, .member-check, .item-header, .summary-row, .history-detail {
+          font-size: 1.06rem !important;
+        }
+        input[type="number"], input[type="text"], input[type="tel"] {
+          font-size: 1.12rem !important;
+        }
+        .amount, .history-total {
+          font-size: 1.2rem !important;
+        }
+        .total-box .amount {
+          font-size: 1.6rem !important;
+        }
+        .who-tag, .merge-chip, .history-qr-btn, .cat-pill {
+          font-size: 0.92rem !important;
+        }
       `;
       document.head.appendChild(style);
     }

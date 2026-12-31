@@ -16,40 +16,53 @@
           font-family: "Athiti", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
         html {
-          font-size: 200%;
+          font-size: 100%;
         }
         body {
-          font-size: 0.62rem;
+          font-size: 16px;
           font-weight: 500;
-          line-height: 1.4;
+          line-height: 1.45;
         }
         header h1 {
-          font-size: 0.95rem !important;
+          font-size: 28px !important;
           font-weight: 700 !important;
         }
         header p, label, .receipt-hint, .history-date, .history-person-sub, .merge-sub {
-          font-size: 0.54rem !important;
+          font-size: 14px !important;
+          line-height: 1.35 !important;
+        }
+        .pp-badge {
+          font-size: 12px !important;
+          white-space: nowrap !important;
+          flex-shrink: 0 !important;
+          padding: 4px 10px !important;
         }
         .card h2, .sub-title, .history-modal-title, .history-title {
-          font-size: 0.66rem !important;
+          font-size: 18px !important;
           font-weight: 700 !important;
         }
+        #summary-content p,
+        #pp-buttons p {
+          font-size: 14px !important;
+          line-height: 1.45 !important;
+        }
         .btn, .tab-btn, .drawer-nav-btn, .member-check, .item-header, .summary-row, .history-detail {
-          font-size: 0.6rem !important;
+          font-size: 16px !important;
         }
         input[type="number"], input[type="text"], input[type="tel"] {
-          font-size: 0.65rem !important;
+          font-size: 17px !important;
           font-weight: 600 !important;
         }
         .amount, .history-total {
-          font-size: 0.7rem !important;
+          font-size: 18px !important;
           font-weight: 700 !important;
+          white-space: nowrap !important;
         }
         .total-box .amount {
-          font-size: 0.92rem !important;
+          font-size: 24px !important;
         }
         .who-tag, .merge-chip, .history-qr-btn, .cat-pill {
-          font-size: 0.52rem !important;
+          font-size: 13px !important;
           font-weight: 600 !important;
         }
       `;

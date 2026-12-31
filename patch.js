@@ -1,4 +1,25 @@
 (() => {
+  const applyFontPatch = () => {
+    if (!document.getElementById('patch-font-athiti-link')) {
+      const link = document.createElement('link');
+      link.id = 'patch-font-athiti-link';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Athiti:wght@300;400;500;600;700&display=swap';
+      document.head.appendChild(link);
+    }
+
+    if (!document.getElementById('patch-font-athiti-style')) {
+      const style = document.createElement('style');
+      style.id = 'patch-font-athiti-style';
+      style.textContent = `
+        *, html, body, button, input, select, textarea {
+          font-family: "Athiti", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  };
+
   const applyDrawerPatch = () => {
     const panel = document.getElementById('drawer-panel');
     if (!panel) return;
@@ -27,9 +48,14 @@
     }
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', applyDrawerPatch);
-  } else {
+  const run = () => {
+    applyFontPatch();
     applyDrawerPatch();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
   }
 })();

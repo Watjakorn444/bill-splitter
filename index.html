@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#2563eb">
   <meta name="description" content="คำนวณง่าย พร้อมส่งสรุปเข้า LINE & QR พร้อมเพย์">
   <title>คิดเงินครับพี่ (Bill Splitter)</title>
-  <link rel="manifest" href="./manifest.json?v=20261231_back">
-  <link rel="apple-touch-icon" href="./icon.jpg">
+  <link rel="manifest" href="./manifest.json?v=20261231_icon">
+  <link rel="apple-touch-icon" href="./icon.jpg?v=20261231_icon">
   <!-- ไลบรารีสร้าง QR Code บนเครื่องโดยตรง (ไม่ติด CORS) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -1989,9 +1989,9 @@
       caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=20261231_back').then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=20261231_icon').then(reg => reg.update()).catch(() => {});
     }
   </script>
-  <script src="./patch.js?v=20261231_back" defer></script>
+  <script src="./patch.js?v=20261231_icon" defer></script>
 </body>
 </html>

@@ -2,17 +2,29 @@
   "name": "คิดเงินครับพี่",
   "short_name": "คิดเงินครับพี่",
   "description": "คำนวณง่าย พร้อมส่งสรุปเข้า LINE & QR พร้อมเพย์",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#2563eb",
   "icons": [
     {
-      "src": "./icon.png",
+      "src": "./icon.png?v=20261231_png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.png?v=20261231_png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "./icon.png?v=20261231_png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

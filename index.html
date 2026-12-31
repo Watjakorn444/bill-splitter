@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="คิดเงินครับพี่">
   <meta name="theme-color" content="#2563eb">
+  <meta name="description" content="คำนวณง่าย พร้อมส่งสรุปเข้า LINE & QR พร้อมเพย์">
   <title>คิดเงินครับพี่ (Bill Splitter)</title>
   <link rel="manifest" href="./manifest.json?v=20261231">
   <link rel="apple-touch-icon" href="./icon.jpg">
@@ -422,7 +423,7 @@
           <span class="receipt-add-text">อัลบั้ม</span>
         </label>
       </div>
-      <p class="receipt-hint" id="receiptHint">แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง</p>
+      <p class="receipt-hint" id="receiptHint"></p>
     </div>
 
     <!-- เลขพร้อมเพย์ (อยู่เหนือปุ่มสรุปยอด) -->
@@ -721,7 +722,7 @@
           URL.revokeObjectURL(item.url);
           attachedReceipts.splice(index, 1);
           receiptHint.classList.remove('warn');
-          receiptHint.textContent = 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+          receiptHint.textContent = '';
           renderReceiptGrid();
         });
         box.appendChild(img);
@@ -738,7 +739,7 @@
       attachedReceipts.forEach((item) => URL.revokeObjectURL(item.url));
       attachedReceipts = [];
       receiptHint.classList.remove('warn');
-      receiptHint.textContent = 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+      receiptHint.textContent = '';
       renderReceiptGrid();
     }
 
@@ -757,9 +758,7 @@
         }
       }
       receiptHint.classList.toggle('warn', trimmed);
-      receiptHint.textContent = trimmed
-        ? 'เลือกเกินจำนวนที่กำหนด ระบบเก็บให้สูงสุดแค่ 3 รูปครับ'
-        : 'แนบได้สูงสุด 3 รูป ระบบจะย่อขนาดรูปให้อัตโนมัติเพื่อไม่ให้หนักเครื่อง';
+      receiptHint.textContent = trimmed ? 'เลือกเกินจำนวนที่กำหนด ระบบเก็บให้สูงสุดแค่ 3 รูปครับ' : '';
       renderReceiptGrid();
       sourceInput.value = '';
     }

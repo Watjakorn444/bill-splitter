@@ -514,9 +514,14 @@
       <input type="tel" id="pp-id" placeholder="เช่น 0812345678" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" oninput="savePP()" onkeydown="if(event.key==='Enter'){event.preventDefault(); savePP(); this.blur();}">
     </div>
 
-    <!-- ปุ่มสรุปยอด -->
+    <!-- ปุ่มสรุปยอด + QR อัตโนมัติสำหรับหน้าหารเท่ากัน -->
     <div class="card">
       <button class="btn btn-primary" style="font-size: 1.05rem; padding: 14px;" onclick="summarizeAndSaveHistory()">สรุปยอด</button>
+      <div id="equal-qr-box" class="qr-area hidden" style="margin-top: 14px;">
+        <p id="equal-qr-label" style="margin: 0 0 8px; font-weight: 700;"></p>
+        <img id="equal-qr-img" src="" alt="Equal Split PromptPay QR Code">
+        <p style="font-size: 0.78rem; color: var(--muted); margin: 8px 0 0;">สแกนด้วยแอปธนาคารได้เลย</p>
+      </div>
     </div>
 
     <!-- สรุปยอด -->
@@ -990,8 +995,35 @@
     }
 
     function getActiveNames() { return people.filter(p => p.active).map(p => p.name); }
-    function hideQR() { document.getElementById('qr-container').classList.add('hidden'); document.getElementById('qr-img').src = ''; }
+    function hideEqualQR() {
+      const box = document.getElementById('equal-qr-box');
+      const img = document.getElementById('equal-qr-img');
+      if (box) box.classList.add('hidden');
+      if (img) img.src = '';
+    }
+    function hideQR() {
+      document.getElementById('qr-container').classList.add('hidden');
+      document.getElementById('qr-img').src = '';
+      hideEqualQR();
+    }
     function markDirty() { hideQR(); }
+
+    async function renderEqualQRAuto() {
+      hideEqualQR();
+      if (mode !== 'equal' || !ppTargets.length) return;
+      const target = ppTargets[0];
+      const ppId = ppInputEl.value.trim().replace(/[^0-9]/g, '');
+      if (ppId.length !== 10 && ppId.length !== 13) {
+        showToast('กรอกพร้อมเพย์ 10 หรือ 13 หลักเพื่อสร้าง QR อัตโนมัติ');
+        return;
+      }
+      savePP();
+      const qrCanvas = await createQRCanvas(ppId, Number(target.amount.toFixed(2)), 240);
+      if (!qrCanvas) return;
+      document.getElementById('equal-qr-label').textContent = `ยอดต่อคน ${fmt(target.amount)} ฿`;
+      document.getElementById('equal-qr-img').src = qrCanvas.toDataURL('image/png');
+      document.getElementById('equal-qr-box').classList.remove('hidden');
+    }
 
     function switchTab(newMode) {
       mode = newMode;
@@ -1382,6 +1414,7 @@
       }
       setHistory(history);
       editingHistoryId = null; clearReceipts(); updateEditBanner(); renderHistory();
+      if (mode === 'equal') await renderEqualQRAuto();
       showToast(isUpdating ? 'อัปเดตบิลในประวัติแล้ว!' : 'สรุปและบันทึกประวัติแล้ว!');
     }
 

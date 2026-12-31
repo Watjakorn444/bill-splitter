@@ -16,40 +16,40 @@
           font-family: "Athiti", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
         html {
-          font-size: 125%;
+          font-size: 200%;
         }
         body {
-          font-size: 1.05rem;
+          font-size: 0.62rem;
           font-weight: 500;
-          line-height: 1.45;
+          line-height: 1.4;
         }
         header h1 {
-          font-size: 1.85rem !important;
+          font-size: 0.95rem !important;
           font-weight: 700 !important;
         }
         header p, label, .receipt-hint, .history-date, .history-person-sub, .merge-sub {
-          font-size: 0.95rem !important;
+          font-size: 0.54rem !important;
         }
         .card h2, .sub-title, .history-modal-title, .history-title {
-          font-size: 1.15rem !important;
+          font-size: 0.66rem !important;
           font-weight: 700 !important;
         }
         .btn, .tab-btn, .drawer-nav-btn, .member-check, .item-header, .summary-row, .history-detail {
-          font-size: 1.05rem !important;
+          font-size: 0.6rem !important;
         }
         input[type="number"], input[type="text"], input[type="tel"] {
-          font-size: 1.12rem !important;
+          font-size: 0.65rem !important;
           font-weight: 600 !important;
         }
         .amount, .history-total {
-          font-size: 1.2rem !important;
+          font-size: 0.7rem !important;
           font-weight: 700 !important;
         }
         .total-box .amount {
-          font-size: 1.65rem !important;
+          font-size: 0.92rem !important;
         }
         .who-tag, .merge-chip, .history-qr-btn, .cat-pill {
-          font-size: 0.92rem !important;
+          font-size: 0.52rem !important;
           font-weight: 600 !important;
         }
       `;

@@ -1624,4 +1624,380 @@
 
       const personEntries = (item.rows || []).map(r => {
         const sub = [];
-        if (r.food > 0
+        if (r.food > 0) sub.push(`อาหาร ${fmt(r.food)}`);
+        if (r.drink > 0) sub.push(`มิกเซอร์ ${fmt(r.drink)}`);
+        if (r.healthy > 0) sub.push(`เพื่อสุขภาพ ${fmt(r.healthy)}`);
+        ctx.font = '500 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const subText = sub.length ? `(${sub.join(', ')})` : '';
+        const subLines = subText ? wrapCanvasText(ctx, subText, innerW - 24) : [];
+        return { name: r.name, amount: Number(r.amount) || 0, subLines };
+      });
+
+      const itemsList = Array.isArray(item.items) ? item.items : [];
+      const catPills = [];
+      if (item.categories?.food > 0) catPills.push(`ค่าอาหาร ${fmt(item.categories.food)} ฿`);
+      if (item.categories?.drink > 0) catPills.push(`ค่ามิกเซอร์ ${fmt(item.categories.drink)} ฿`);
+      if (item.categories?.healthy > 0) catPills.push(`เพื่อสุขภาพ ${fmt(item.categories.healthy)} ฿`);
+
+      let h = 165;
+      if (catPills.length) h += 52;
+      personEntries.forEach(p => { h += 38 + p.subLines.length * 28 + 8; });
+      if (itemsList.length) {
+        h += 56;
+        itemsList.forEach(it => {
+          const who = Array.isArray(it.who) && it.who.length ? it.who.join(', ') : 'ไม่ได้ระบุ';
+          ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const whoLines = wrapCanvasText(ctx, `หาร: ${who}`, innerW - 160);
+          h += 34 + whoLines.length * 25 + 12;
+        });
+      }
+      const thumbSize = 210, thumbGap = 18;
+      if (receiptImgs.length) h += thumbSize + 44;
+      h += 60;
+
+      canvas.width = W; canvas.height = h;
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, W, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(20, 20, W - 40, h - 40, 24); ctx.fill();
+
+      let y = 78;
+      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(item.title || 'สรุปบิล', pad, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#2563eb';
+      ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${fmt(item.grandTotal || 0)} ฿`, W - pad, y);
+
+      y += 38;
+      ctx.textAlign = 'left'; ctx.fillStyle = '#64748b';
+      ctx.font = '500 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(item.dateStr || '', pad, y);
+
+      if (catPills.length) {
+        y += 42;
+        ctx.fillStyle = '#eff6ff';
+        ctx.beginPath(); ctx.roundRect(pad, y - 28, innerW, 42, 12); ctx.fill();
+        ctx.fillStyle = '#1d4ed8'; ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(catPills.join('  •  '), pad + 14, y);
+      }
+
+      y += 36;
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+
+      y += 34;
+      personEntries.forEach(p => {
+        ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a';
+        ctx.font = '600 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(`• ${p.name}: ${fmt(p.amount)} ฿`, pad, y);
+        p.subLines.forEach(line => {
+          y += 28;
+          ctx.fillStyle = '#64748b'; ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.fillText(line, pad + 22, y);
+        });
+        y += 36;
+      });
+
+      if (itemsList.length) {
+        y += 6;
+        ctx.strokeStyle = '#cbd5e1'; ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke(); ctx.setLineDash([]);
+        y += 36;
+        ctx.fillStyle = '#334155'; ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(`รายการทั้งหมด (${itemsList.length})`, pad, y);
+        y += 32;
+        itemsList.forEach(it => {
+          const catName = labelMap[it.type] || it.type || 'รายการ';
+          const who = Array.isArray(it.who) && it.who.length ? it.who.join(', ') : 'ไม่ได้ระบุ';
+          ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a';
+          ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.fillText(`${it.name || catName} (${catName})`, pad, y);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#0f172a';
+          ctx.fillText(`${fmt(Number(it.price) || 0)} ฿`, W - pad, y);
+          ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const whoLines = wrapCanvasText(ctx, `หาร: ${who}`, innerW - 160);
+          whoLines.forEach(line => {
+            y += 25;
+            ctx.textAlign = 'left'; ctx.fillStyle = '#64748b';
+            ctx.fillText(line, pad + 12, y);
+          });
+          y += 34;
+        });
+      }
+
+      if (receiptImgs.length) {
+        y += 10;
+        receiptImgs.forEach((img, i) => {
+          const x = pad + i * (thumbSize + thumbGap);
+          ctx.save();
+          ctx.beginPath(); ctx.roundRect(x, y, thumbSize, thumbSize, 14); ctx.clip();
+          const scale = Math.max(thumbSize / img.width, thumbSize / img.height);
+          const dw = img.width * scale, dh = img.height * scale;
+          ctx.drawImage(img, x + (thumbSize - dw) / 2, y + (thumbSize - dh) / 2, dw, dh);
+          ctx.restore();
+          URL.revokeObjectURL(img.src);
+        });
+      }
+
+      lastBillDataUrl = canvas.toDataURL('image/png');
+      lastBillFilename = `bill-history-${item.id}.png`;
+      document.getElementById('bill-modal-title').textContent = 'รูปภาพบิลย้อนหลัง';
+      document.getElementById('bill-preview-img').src = lastBillDataUrl;
+      document.getElementById('bill-modal').classList.remove('hidden');
+      syncMenuBtnVisibility();
+    }
+
+    async function openHistoryPersonQR(billId, personName) {
+      const item = getHistory().find(x => x.id === billId);
+      if (!item) return;
+      const row = (item.rows || []).find(r => r.name === personName);
+      if (!row || Number(row.amount) <= 0) { alert(`${personName} ไม่มียอดที่ต้องจ่ายในบิลนี้ครับ`); return; }
+      const ppRaw = ppInputEl.value.trim();
+      const ppClean = ppRaw.replace(/[^0-9]/g, '');
+      if (ppClean.length !== 10 && ppClean.length !== 13) { alert('กรุณากรอกเลขพร้อมเพย์ (10 หรือ 13 หลัก) ก่อนครับ'); return; }
+      const win = window.open('', '_blank');
+      if (!win) { alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต Pop-up แล้วลองอีกครั้งครับ'); return; }
+      savePP();
+      const amount = Number(row.amount);
+      const qrCanvas = await createQRCanvas(ppClean, amount, 260);
+      const qrDataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : '';
+      const personItems = Array.isArray(item.items) ? item.items.filter(it => Array.isArray(it.who) && it.who.includes(personName)) : [];
+      const itemsHtml = personItems.length ? `<div class="items"><h3>รายการของ ${personName}</h3>` + personItems.map(it => {
+        const share = (Number(it.price) || 0) / Math.max(1, it.who.length);
+        const cat = labelMap[it.type] || it.type || 'รายการ';
+        return `<div class="item-row"><span>${it.name || cat} <small>(หาร ${it.who.length})</small></span><strong>${fmt(share)} ฿</strong></div>`;
+      }).join('') + `</div>` : '';
+      const safeFileName = `qr-${personName}-${item.id}.png`.replace(/[^a-zA-Z0-9ก-๙._-]/g, '_');
+
+      win.document.open();
+      win.document.write(`<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR ของ ${personName}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 16px; }
+    .card { max-width: 420px; margin: 0 auto; background: #fff; border-radius: 18px; padding: 22px; text-align: center; box-shadow: 0 8px 24px rgba(15,23,42,0.08); }
+    .title { font-size: 1.25rem; font-weight: 800; }
+    .meta { font-size: 0.85rem; color: #64748b; margin-top: 4px; }
+    .amt { font-size: 2rem; font-weight: 800; color: #2563eb; margin: 14px 0; }
+    .qr-box img { width: 240px; height: 240px; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; background: #fff; }
+    .pp { font-size: 0.92rem; font-weight: 600; color: #334155; margin-top: 10px; }
+    .items { text-align: left; margin-top: 16px; border-top: 1px dashed #e2e8f0; padding-top: 12px; }
+    .items h3 { margin: 0 0 8px; font-size: 0.95rem; color: #475569; }
+    .item-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 0.88rem; border-bottom: 1px solid #f1f5f9; }
+    .actions { display: flex; gap: 8px; margin-top: 18px; }
+    button { flex: 1; padding: 11px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 0.92rem; }
+    .save-btn { background: #2563eb; color: #fff; }
+    .close-btn { background: #0f172a; color: #fff; }
+    @media print { .actions { display: none; } body { background: #fff; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="title">QR ของ ${personName}</div>
+    <div class="meta">${item.title || ''} • ${item.dateStr || ''}</div>
+    <div class="amt">${fmt(amount)} ฿</div>
+    <div class="qr-box">${qrDataUrl ? `<img src="${qrDataUrl}" alt="PromptPay QR">` : ''}</div>
+    <div class="pp">พร้อมเพย์: ${ppRaw}</div>
+    ${itemsHtml}
+    <div class="actions">
+      <button type="button" class="save-btn" onclick="saveBillPng()">บันทึกบิล</button>
+      <button type="button" class="close-btn" onclick="window.close()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+  <script>
+    const billMeta = ${JSON.stringify({
+      personName, title: item.title || '', dateStr: item.dateStr || '',
+      amountText: fmt(amount) + ' ฿', ppRaw, qrDataUrl,
+      personItems: personItems.map(it => ({
+        label: `${it.name || (labelMap[it.type] || it.type || 'รายการ')} (หาร ${it.who.length})`,
+        amtText: fmt((Number(it.price) || 0) / Math.max(1, it.who.length)) + ' ฿'
+      })),
+      fileName: safeFileName
+    })};
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+    async function saveBillPng() {
+      const W = 840, pad = 48, rowH = 56;
+      const itemsH = billMeta.personItems.length ? (72 + billMeta.personItems.length * rowH) : 0;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = 640 + itemsH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, W, canvas.height);
+      drawRoundRect(ctx, 32, 32, W - 64, canvas.height - 64, 32);
+      ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a';
+      ctx.font = '800 40px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('QR ของ ' + billMeta.personName, W / 2, 108);
+      ctx.fillStyle = '#64748b'; ctx.font = '500 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText((billMeta.title ? billMeta.title + ' • ' : '') + billMeta.dateStr, W / 2, 152);
+      ctx.fillStyle = '#2563eb'; ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(billMeta.amountText, W / 2, 232);
+      if (billMeta.qrDataUrl) {
+        const img = new Image(); img.src = billMeta.qrDataUrl;
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+        const qrSize = 310, qx = (W - qrSize) / 2, qy = 266;
+        drawRoundRect(ctx, qx - 16, qy - 16, qrSize + 32, qrSize + 32, 20);
+        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.drawImage(img, qx, qy, qrSize, qrSize);
+        ctx.fillStyle = '#334155'; ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('พร้อมเพย์: ' + billMeta.ppRaw, W / 2, qy + qrSize + 52);
+      }
+      if (billMeta.personItems.length) {
+        let y = 688;
+        ctx.strokeStyle = '#e2e8f0'; ctx.setLineDash([10, 10]);
+        ctx.beginPath(); ctx.moveTo(pad + 24, y - 34); ctx.lineTo(W - pad - 24, y - 34); ctx.stroke(); ctx.setLineDash([]);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#475569'; ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('รายการของ ' + billMeta.personName, pad + 24, y); y += 44;
+        ctx.font = '600 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        billMeta.personItems.forEach((it) => {
+          ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.fillText(it.label, pad + 24, y);
+          ctx.textAlign = 'right'; ctx.fillText(it.amtText, W - pad - 24, y); y += rowH;
+        });
+      }
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png'); a.download = billMeta.fileName;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+  <\/script>
+</body>
+</html>`);
+      win.document.close();
+    }
+
+    function copyHistoryText(id) {
+      const item = getHistory().find(x => x.id === id);
+      if (item) navigator.clipboard.writeText(item.textSummary).then(() => showToast('คัดลอกบิลย้อนหลังแล้ว!'));
+    }
+
+    async function deleteHistoryItem(id) {
+      if (!confirm('ต้องการลบบิลนี้ออกจากประวัติไหมครับ?')) return;
+      if (editingHistoryId === id) editingHistoryId = null;
+      if (currentActiveBillId === id) currentActiveBillId = null;
+      updateEditBanner();
+      setHistory(getHistory().filter(x => x.id !== id));
+      await deleteReceiptsForBill(id).catch(() => {});
+      renderHistory(); showToast('ลบบิลแล้ว');
+    }
+
+    async function clearAllHistory() {
+      if (!confirm('ต้องการล้างประวัติบิลทั้งหมดไหมครับ?')) return;
+      editingHistoryId = null;
+      currentActiveBillId = null;
+      updateEditBanner();
+      setHistory([]);
+      await clearAllReceiptsDB().catch(() => {});
+      renderHistory(); showToast('ล้างประวัติแล้ว');
+    }
+
+    async function renderBillCanvas(billData, modalTitle, filename) {
+      const ppRaw = ppInputEl.value.trim(), ppClean = ppRaw.replace(/[^0-9]/g, ''), qrSize = 260;
+      const qrCanvas = (ppClean.length === 10 || ppClean.length === 13) ? await createQRCanvas(ppClean, billData.qrAmount || 0, qrSize) : null;
+      const canvas = document.getElementById('bill-canvas'), ctx = canvas.getContext('2d');
+      const hasCatSummary = billData.categories && (billData.categories.food > 0 || billData.categories.drink > 0 || billData.categories.healthy > 0);
+      const catSummaryH = hasCatSummary ? 52 : 0, W = 720, pad = 48, rowH = 66, headerH = 160 + catSummaryH;
+      const rowsH = billData.rows.length * rowH, totalH = 100, qrSectionH = (ppRaw || qrCanvas) ? (qrCanvas ? qrSize + 100 : 70) : 20, footerH = 65;
+      canvas.width = W; canvas.height = headerH + rowsH + totalH + qrSectionH + footerH;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, canvas.height);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(0, 0, W, 12);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a'; ctx.font = 'bold 36px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(billData.title, W / 2, 76);
+      const now = new Date();
+      ctx.fillStyle = '#64748b'; ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`วันที่: ${now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })} ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`, W / 2, 118);
+      if (hasCatSummary) {
+        const cParts = [];
+        if (billData.categories.food > 0) cParts.push(`อาหาร ${fmt(billData.categories.food)}`);
+        if (billData.categories.drink > 0) cParts.push(`มิกเซอร์ ${fmt(billData.categories.drink)}`);
+        if (billData.categories.healthy > 0) cParts.push(`เพื่อสุขภาพ ${fmt(billData.categories.healthy)}`);
+        ctx.fillStyle = '#475569'; ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(cParts.join('  |  '), W / 2, 158);
+      }
+      let y = headerH;
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(pad, y - 16); ctx.lineTo(W - pad, y - 16); ctx.stroke(); ctx.setLineDash([]);
+      billData.rows.forEach((r, idx) => {
+        const rowY = y + idx * rowH + 28;
+        ctx.textAlign = 'left'; ctx.fillStyle = '#1e293b'; ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(r.name, pad, rowY);
+        const sub = [];
+        if (r.food > 0) sub.push(`อาหาร ${fmt(r.food)}`);
+        if (r.drink > 0) sub.push(`มิกเซอร์ ${fmt(r.drink)}`);
+        if (r.healthy > 0) sub.push(`สุขภาพ ${fmt(r.healthy)}`);
+        if (sub.length) { ctx.fillStyle = '#64748b'; ctx.font = '18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; ctx.fillText(sub.join(' • '), pad, rowY + 24); }
+        ctx.textAlign = 'right'; ctx.fillStyle = '#2563eb'; ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(`${fmt(r.amount)} บาท`, W - pad, rowY);
+      });
+      y += rowsH + 14;
+      ctx.fillStyle = '#eff6ff'; ctx.fillRect(pad, y, W - pad * 2, 76);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('ยอดรวมสุทธิ', pad + 24, y + 48);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${fmt(billData.grandTotal)} บาท`, W - pad - 24, y + 49);
+      y += totalH;
+      if (qrCanvas) {
+        ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a'; ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('สแกนจ่ายผ่านพร้อมเพย์', W / 2, y + 26);
+        const qrX = (W - qrSize) / 2, qrY = y + 40;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.strokeRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
+        ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+        y = qrY + qrSize + 38;
+        if (ppRaw) { ctx.fillStyle = '#334155'; ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; ctx.fillText(`พร้อมเพย์: ${ppRaw}`, W / 2, y); }
+        y += 30;
+      } else if (ppRaw) {
+        ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a'; ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(`พร้อมเพย์: ${ppRaw}`, W / 2, y + 28); y += 70;
+      } else y += 20;
+      ctx.textAlign = 'center'; ctx.fillStyle = '#94a3b8'; ctx.font = '20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('สร้างจากแอปคิดเงินครับพี่', W / 2, y + 24);
+      lastBillDataUrl = canvas.toDataURL('image/png'); lastBillFilename = filename;
+      document.getElementById('bill-modal-title').textContent = modalTitle;
+      document.getElementById('bill-preview-img').src = lastBillDataUrl;
+      document.getElementById('bill-modal').classList.remove('hidden');
+      syncMenuBtnVisibility();
+    }
+
+    function openPersonBill(personName) {
+      if (!validateFoodAssignments()) return;
+      const activeNames = getActiveNames(), personRows = [];
+      let personTotal = 0;
+      items.forEach(item => {
+        const validWho = item.who.filter(p => activeNames.includes(p));
+        if (validWho.includes(personName)) {
+          const share = item.price / validWho.length;
+          personTotal += share;
+          personRows.push({ name: `${item.name} (หาร ${validWho.length})`, amount: share });
+        }
+      });
+      if (!personRows.length) { alert(`${personName} ยังไม่มีรายการที่ต้องจ่ายครับ`); return; }
+      renderBillCanvas({ title: `บิลของคุณ: ${personName}`, rows: personRows, grandTotal: personTotal, qrAmount: personTotal, categories: null }, `บิลของ ${personName}`, `bill-${personName}-${Date.now()}.png`);
+    }
+
+    function closeBillModal() { document.getElementById('bill-modal').classList.add('hidden'); syncMenuBtnVisibility(); }
+    function downloadBillImage() {
+      if (!lastBillDataUrl) return;
+      const a = document.createElement('a'); a.href = lastBillDataUrl; a.download = lastBillFilename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast('บันทึกรูปภาพแล้ว!');
+    }
+
+    updateEditBanner();
+    renderListsOnly();
+    renderHistory();
+
+    // อัปเดต Service Worker และล้างแคชเก่าอัตโนมัติ (ไม่รีโหลดซ้ำเอง)
+    if ('caches' in window) {
+      caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=20261231').then(reg => reg.update()).catch(() => {});
+    }
+  </script>
+  <script src="./patch.js?v=20261231" defer></script>
+</body>
+</html>

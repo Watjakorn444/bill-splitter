@@ -146,6 +146,32 @@
     }
     .total-box .amount { font-size: 1.4rem; }
 
+    /* ช่องรวมบิล (Merge Bills) */
+    .merge-box {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      border: 1px solid #bfdbfe; background: #f8fafc;
+    }
+    .merge-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .merge-title { font-size: 0.9rem; font-weight: 700; color: #0f172a; }
+    .merge-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .merge-chip {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; user-select: none;
+    }
+    .merge-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .merge-result {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+    }
+    .merge-total-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .merge-total-amt { font-size: 1.2rem; font-weight: 800; color: var(--primary-dark); }
+    .merge-sub { font-size: 0.78rem; color: #475569; margin-top: 4px; line-height: 1.45; }
+    .merge-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
     /* สไตล์ประวัติบิลย้อนหลัง */
     .history-item {
       border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #f8fafc;
@@ -424,6 +450,26 @@
         <span class="amount" id="grand-total">0.00 ฿</span>
       </div>
 
+      <!-- ช่องรวมบิล (ด้านล่างยอดรวมสุทธิ) -->
+      <div id="merge-bills-box" class="merge-box hidden">
+        <div class="merge-header">
+          <span class="merge-title">รวมบิล (เลือกว่าจะรวมบิลของใคร)</span>
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearMergeSelection()">ล้าง</button>
+        </div>
+        <div id="merge-chips" class="merge-chips"></div>
+        <div id="merge-result" class="merge-result hidden">
+          <div class="merge-total-row">
+            <strong id="merge-label">บิลรวม</strong>
+            <span class="merge-total-amt" id="merge-total">0.00 ฿</span>
+          </div>
+          <div class="merge-sub" id="merge-breakdown"></div>
+          <div class="merge-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="createMergedQR()">สร้าง QR บิลรวม</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyMergedBill()">คัดลอกบิลรวม</button>
+          </div>
+        </div>
+      </div>
+
       <hr class="divider">
 
       <button class="btn btn-success" onclick="copySummary()">คัดลอกข้อความสรุปเข้า LINE</button>
@@ -531,6 +577,8 @@
     let lastBillFilename = 'bill-summary.png';
     let attachedReceipts = [];
     let editingHistoryId = null;
+    let mergedSelectedNames = [];
+    let currentMergedBill = null;
 
     const labelMap = { food: 'ค่าอาหาร', drink: 'ค่ามิกเซอร์', healthy: 'เครื่องดื่มเพื่อสุขภาพ' };
     let activeNumpadType = null;
@@ -829,9 +877,13 @@
     function toggleMember(idx) {
       people[idx].active = !people[idx].active;
       const name = people[idx].name;
-      if (!people[idx].active) items.forEach(item => { item.who = item.who.filter(p => p !== name); });
+      if (!people[idx].active) {
+        items.forEach(item => { item.who = item.who.filter(p => p !== name); });
+        mergedSelectedNames = mergedSelectedNames.filter(p => p !== name);
+      }
       hideQR();
       renderListsOnly();
+      renderMergeBillsBox();
     }
 
     function addPerson() {
@@ -842,14 +894,17 @@
       input.value = '';
       hideQR();
       renderListsOnly();
+      renderMergeBillsBox();
     }
 
     function removePerson(idx) {
       const removed = people[idx].name;
       people.splice(idx, 1);
       items.forEach(item => { item.who = item.who.filter(p => p !== removed); });
+      mergedSelectedNames = mergedSelectedNames.filter(p => p !== removed);
       hideQR();
       renderListsOnly();
+      renderMergeBillsBox();
     }
 
     function addCategoryItem(type) {
@@ -901,8 +956,14 @@
 
     function summarizeAll() {
       hideQR();
-      if (mode === 'equal') calcEqual();
-      else { renderListsOnly(); calcItemized(); }
+      if (mode === 'equal') {
+        calcEqual();
+        document.getElementById('merge-bills-box').classList.add('hidden');
+      } else {
+        renderListsOnly();
+        calcItemized();
+        renderMergeBillsBox();
+      }
       renderPPButtons();
     }
 
@@ -994,6 +1055,103 @@
       summaryLines.push(`รวมทั้งหมด: ${fmt(grandTotal)} บาท`);
       document.getElementById('summary-content').innerHTML = rows || `<p style="font-size:0.85rem; color:var(--muted);">กรุณาติ๊กเลือกสมาชิกด้านบน</p>`;
       lastBillData = { title: 'สรุปบิลค่าอาหาร & มิกเซอร์', rows: billRows, grandTotal, qrAmount: 0, categories: catTotals };
+    }
+
+    // ===== ระบบรวมบิล (Merge Bills) =====
+    function toggleMergePerson(name) {
+      if (mergedSelectedNames.includes(name)) {
+        mergedSelectedNames = mergedSelectedNames.filter(p => p !== name);
+      } else {
+        mergedSelectedNames.push(name);
+      }
+      renderMergeBillsBox();
+    }
+
+    function clearMergeSelection() {
+      mergedSelectedNames = [];
+      currentMergedBill = null;
+      renderMergeBillsBox();
+    }
+
+    function renderMergeBillsBox() {
+      const box = document.getElementById('merge-bills-box');
+      const chipsEl = document.getElementById('merge-chips');
+      const resultEl = document.getElementById('merge-result');
+      const activeNames = getActiveNames();
+      mergedSelectedNames = mergedSelectedNames.filter(n => activeNames.includes(n));
+
+      if (mode !== 'itemized' || activeNames.length < 2) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+
+      chipsEl.innerHTML = activeNames.map(name => {
+        const row = (lastBillData.rows || []).find(r => r.name === name);
+        const amt = row ? Number(row.amount) || 0 : 0;
+        const active = mergedSelectedNames.includes(name);
+        const safeName = name.replace(/'/g, "\\'");
+        return `<button type="button" class="merge-chip ${active ? 'active' : ''}" onclick="toggleMergePerson('${safeName}')">${name} (${fmt(amt)} ฿)</button>`;
+      }).join('');
+
+      if (!mergedSelectedNames.length) {
+        currentMergedBill = null;
+        resultEl.classList.add('hidden');
+        return;
+      }
+
+      let sum = 0, foodSum = 0, drinkSum = 0, healthySum = 0;
+      const parts = [];
+      mergedSelectedNames.forEach(name => {
+        const row = (lastBillData.rows || []).find(r => r.name === name);
+        const amt = row ? Number(row.amount) || 0 : 0;
+        sum += amt;
+        foodSum += row ? Number(row.food) || 0 : 0;
+        drinkSum += row ? Number(row.drink) || 0 : 0;
+        healthySum += row ? Number(row.healthy) || 0 : 0;
+        parts.push(`${name}: ${fmt(amt)} ฿`);
+      });
+
+      const catParts = [];
+      if (foodSum > 0) catParts.push(`อาหาร ${fmt(foodSum)}`);
+      if (drinkSum > 0) catParts.push(`มิกเซอร์ ${fmt(drinkSum)}`);
+      if (healthySum > 0) catParts.push(`สุขภาพ ${fmt(healthySum)}`);
+
+      currentMergedBill = {
+        names: [...mergedSelectedNames],
+        label: `บิลรวม (${mergedSelectedNames.join(' + ')})`,
+        total: sum,
+        food: foodSum,
+        drink: drinkSum,
+        healthy: healthySum
+      };
+
+      document.getElementById('merge-label').textContent = currentMergedBill.label;
+      document.getElementById('merge-total').textContent = `${fmt(sum)} ฿`;
+      document.getElementById('merge-breakdown').textContent =
+        `รวมจาก: ${parts.join(' • ')}${catParts.length ? ` | หมวด: ${catParts.join(', ')}` : ''}`;
+      resultEl.classList.remove('hidden');
+    }
+
+    function createMergedQR() {
+      if (!currentMergedBill || currentMergedBill.total <= 0) {
+        alert('กรุณาเลือกคนที่รวมบิลและมียอดเงินก่อนครับ');
+        return;
+      }
+      showQR(currentMergedBill.label, currentMergedBill.total.toFixed(2));
+      document.getElementById('qr-container').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function copyMergedBill() {
+      if (!currentMergedBill) return;
+      const ppVal = ppInputEl.value.trim();
+      const lines = [
+        currentMergedBill.label,
+        `รวมจาก: ${currentMergedBill.names.join(', ')}`,
+        `ยอดรวมสุทธิ: ${fmt(currentMergedBill.total)} บาท`
+      ];
+      if (ppVal) lines.push(`พร้อมเพย์: ${ppVal}`);
+      navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('คัดลอกบิลรวมแล้ว!'));
     }
 
     function renderPPButtons() {
@@ -1100,6 +1258,8 @@
       editingHistoryId = item.id; updateEditBanner();
       if (Array.isArray(item.people) && item.people.length) people = JSON.parse(JSON.stringify(item.people));
       items = Array.isArray(item.items) ? JSON.parse(JSON.stringify(item.items)) : [];
+      mergedSelectedNames = [];
+      currentMergedBill = null;
       mode = item.mode || 'equal';
       document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (i === 0 && mode === 'equal') || (i === 1 && mode === 'itemized')));
       document.getElementById('tab-equal').classList.toggle('hidden', mode !== 'equal');

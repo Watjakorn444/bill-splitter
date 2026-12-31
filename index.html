@@ -29,6 +29,9 @@
       --healthy: #059669;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      overscroll-behavior-y: none;
+    }
     body {
       margin: 0; padding: 56px 16px 40px; background: var(--bg); color: var(--text);
     }
@@ -82,6 +85,7 @@
       width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto;
       background: #fff; border-radius: 18px; padding: 16px;
       box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+      overscroll-behavior: contain;
     }
     .history-modal-head {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -393,6 +397,7 @@
     </div>
     <button type="button" class="drawer-nav-btn primary" onclick="closeDrawer(); startNewBill();">+ บิลใหม่</button>
     <button type="button" class="drawer-nav-btn" onclick="closeDrawer(); goToHistory();">ประวัติ</button>
+    <button type="button" class="drawer-nav-btn" onclick="closeDrawer(); refreshApp();">รีเฟรช</button>
   </aside>
 
   <!-- หน้าต่างประวัติบิลย้อนหลัง -->
@@ -423,8 +428,8 @@
     </div>
 
     <div id="edit-banner" class="edit-banner hidden">
-      <span id="edit-banner-text">กำลังแก้ไขบิลย้อนหลัง</span>
-      <button type="button" class="btn btn-sm btn-danger" onclick="cancelEditHistory()">ยกเลิกแก้</button>
+      <span id="edit-banner-text">กำลังอัปเดตบิลนี้เมื่อกดสรุปยอด</span>
+      <button type="button" class="btn btn-sm btn-danger" onclick="cancelEditHistory()">ยกเลิกผูกบิล</button>
     </div>
 
     <!-- โหมด 1: หารเท่ากัน -->
@@ -651,6 +656,7 @@
     let lastBillFilename = 'bill-summary.png';
     let attachedReceipts = [];
     let editingHistoryId = null;
+    let currentActiveBillId = null;
     let mergedSelectedNames = [];
     let currentMergedBill = null;
 
@@ -660,6 +666,21 @@
 
     const ppInputEl = document.getElementById('pp-id');
     ppInputEl.value = localStorage.getItem('bill_pp_id') || '';
+
+    // ===== กัน Pull-to-Refresh ที่ขอบบนสุดของหน้า =====
+    let touchStartY = 0;
+    document.addEventListener('touchstart', (e) => {
+      touchStartY = e.touches && e.touches.length ? e.touches[0].clientY : 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      const historySheet = e.target.closest?.('.history-modal-sheet');
+      const billModal = e.target.closest?.('.bill-modal-content');
+      if (historySheet || billModal) return;
+      const y = e.touches && e.touches.length ? e.touches[0].clientY : 0;
+      if (window.scrollY <= 0 && y > touchStartY) {
+        e.preventDefault();
+      }
+    }, { passive: false });
 
     // ===== เมนูสไลด์ข้าง (Drawer) & หน้าต่างประวัติ =====
     function openDrawer() {
@@ -679,9 +700,26 @@
       document.getElementById('history-modal').classList.add('hidden');
       syncMenuBtnVisibility();
     }
+    async function refreshApp() {
+      showToast('กำลังรีเฟรชโปรแกรม...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update()));
+        }
+      } catch {}
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.replace(url.toString());
+    }
     function startNewBill() {
-      if (editingHistoryId !== null && !confirm('ออกจากโหมดแก้ไขและเริ่มบิลใหม่เลยไหมครับ?')) return;
+      if ((editingHistoryId !== null || currentActiveBillId !== null) && items.length > 0 && !confirm('เริ่มบิลใหม่เลยไหมครับ?')) return;
       editingHistoryId = null;
+      currentActiveBillId = null;
       items = [];
       mergedSelectedNames = [];
       currentMergedBill = null;
@@ -1353,9 +1391,10 @@
     function updateEditBanner() {
       const banner = document.getElementById('edit-banner');
       const updateBtn = document.getElementById('update-history-btn');
-      if (editingHistoryId) {
-        const item = getHistory().find(x => x.id === editingHistoryId);
-        document.getElementById('edit-banner-text').textContent = `กำลังแก้ไขบิล: ${item ? item.dateStr : editingHistoryId}`;
+      const activeId = editingHistoryId || currentActiveBillId;
+      if (activeId) {
+        const item = getHistory().find(x => x.id === activeId);
+        document.getElementById('edit-banner-text').textContent = `ผูกกับบิล: ${item ? item.dateStr : activeId} (กดสรุปยอดซ้ำจะอัปเดตบิลนี้)`;
         banner.classList.remove('hidden');
         updateBtn?.classList.remove('hidden');
       } else {
@@ -1365,7 +1404,11 @@
     }
 
     function cancelEditHistory() {
-      editingHistoryId = null; clearReceipts(); updateEditBanner(); renderHistory(); showToast('ยกเลิกการแก้ไขแล้ว');
+      editingHistoryId = null;
+      currentActiveBillId = null;
+      updateEditBanner();
+      renderHistory();
+      showToast('ยกเลิกการผูกบิลแล้ว (กดสรุปยอดจะสร้างบิลใหม่)');
     }
 
     async function summarizeAndSaveHistory() {
@@ -1375,11 +1418,13 @@
         alert('กรุณากรอกยอดหรือรายการบิลก่อนสรุปยอดครับ'); return;
       }
       const history = getHistory();
-      const isUpdating = editingHistoryId !== null;
-      const billId = isUpdating ? editingHistoryId : Date.now();
-      const existing = history.find(x => x.id === billId);
+      const targetId = editingHistoryId || currentActiveBillId;
+      const existing = targetId ? history.find(x => x.id === targetId) : null;
+      const isUpdating = Boolean(existing);
+      const billId = isUpdating ? existing.id : Date.now();
       const now = new Date();
-      const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + timeStr;
       const ppVal = ppInputEl.value.trim();
       const linesToSave = [...summaryLines];
       if (ppVal) linesToSave.push(`พร้อมเพย์: ${ppVal}`);
@@ -1390,9 +1435,10 @@
         await saveReceiptsForBill(billId, blobs).catch(() => {});
         finalReceiptCount = blobs.length;
       }
+      const baseDate = existing ? existing.dateStr.replace(/\s*\(แก้ล่าสุด[^)]*\)/g, '') : dateStr;
       const entry = {
         id: billId,
-        dateStr: isUpdating && existing ? `${existing.dateStr} (แก้ล่าสุด ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })})` : dateStr,
+        dateStr: isUpdating ? `${baseDate} (แก้ล่าสุด ${timeStr})` : dateStr,
         mode,
         eqTotal: mode === 'equal' ? (parseFloat(document.getElementById('eq-total').value) || 0) : 0,
         eqPeople: mode === 'equal' ? (parseInt(document.getElementById('eq-people').value) || 0) : 0,
@@ -1413,15 +1459,20 @@
         for (const r of removed) await deleteReceiptsForBill(r.id).catch(() => {});
       }
       setHistory(history);
-      editingHistoryId = null; clearReceipts(); updateEditBanner(); renderHistory();
+      currentActiveBillId = billId;
+      editingHistoryId = billId;
+      updateEditBanner();
+      renderHistory();
       if (mode === 'equal') await renderEqualQRAuto();
-      showToast(isUpdating ? 'อัปเดตบิลในประวัติแล้ว!' : 'สรุปและบันทึกประวัติแล้ว!');
+      showToast(isUpdating ? 'อัปเดตบิลเดิมแล้ว!' : 'สรุปและบันทึกประวัติแล้ว!');
     }
 
     async function editHistoryBill(id) {
       const item = getHistory().find(x => x.id === id);
       if (!item) return;
-      editingHistoryId = item.id; updateEditBanner();
+      editingHistoryId = item.id;
+      currentActiveBillId = item.id;
+      updateEditBanner();
       if (Array.isArray(item.people) && item.people.length) people = JSON.parse(JSON.stringify(item.people));
       items = Array.isArray(item.items) ? JSON.parse(JSON.stringify(item.items)) : [];
       mergedSelectedNames = [];
@@ -1503,7 +1554,7 @@
         const itemsToggleHtml = hasItems
           ? `<button type="button" class="history-items-toggle" onclick="toggleHistoryItems(${item.id})">ดูรายการทั้งหมด (${item.items.length})</button><div id="history-items-${item.id}" class="history-items-box hidden">${buildHistoryItemsHtml(item)}</div>`
           : '';
-        const isEditingThis = editingHistoryId === item.id;
+        const isEditingThis = (editingHistoryId || currentActiveBillId) === item.id;
         return `
           <div class="history-item ${isEditingThis ? 'editing' : ''}">
             <div class="history-top"><div><div class="history-title">${item.title}</div><div class="history-date">${item.dateStr}</div></div><div class="history-total">${fmt(item.grandTotal)} ฿</div></div>
@@ -1813,7 +1864,9 @@
 
     async function deleteHistoryItem(id) {
       if (!confirm('ต้องการลบบิลนี้ออกจากประวัติไหมครับ?')) return;
-      if (editingHistoryId === id) { editingHistoryId = null; updateEditBanner(); }
+      if (editingHistoryId === id) editingHistoryId = null;
+      if (currentActiveBillId === id) currentActiveBillId = null;
+      updateEditBanner();
       setHistory(getHistory().filter(x => x.id !== id));
       await deleteReceiptsForBill(id).catch(() => {});
       renderHistory(); showToast('ลบบิลแล้ว');
@@ -1821,7 +1874,10 @@
 
     async function clearAllHistory() {
       if (!confirm('ต้องการล้างประวัติบิลทั้งหมดไหมครับ?')) return;
-      editingHistoryId = null; updateEditBanner(); setHistory([]);
+      editingHistoryId = null;
+      currentActiveBillId = null;
+      updateEditBanner();
+      setHistory([]);
       await clearAllReceiptsDB().catch(() => {});
       renderHistory(); showToast('ล้างประวัติแล้ว');
     }
@@ -1921,7 +1977,7 @@
     renderListsOnly();
     renderHistory();
 
-    // อัปเดต Service Worker และล้างแคชเก่าอัตโนมัติ
+    // อัปเดต Service Worker และล้างแคชเก่าอัตโนมัติ (ไม่รีโหลดซ้ำเอง)
     if ('caches' in window) {
       caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
     }

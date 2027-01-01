@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#2563eb">
   <meta name="description" content="คำนวณง่าย พร้อมส่งสรุปเข้า LINE & QR พร้อมเพย์">
   <title>คิดเงินครับพี่ (Bill Splitter)</title>
-  <link rel="manifest" href="./manifest.json?v=20261231_png">
-  <link rel="apple-touch-icon" href="./icon.png?v=20261231_png">
+  <link rel="manifest" href="./manifest.json?v=20270102_merged_qr">
+  <link rel="apple-touch-icon" href="./icon.png?v=20270102_merged_qr">
   <!-- ไลบรารีสร้าง QR Code บนเครื่องโดยตรง (ไม่ติด CORS) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -1343,8 +1343,37 @@
         alert('กรุณาเลือกคนที่รวมบิลและมียอดเงินก่อนครับ');
         return;
       }
-      showQR(currentMergedBill.label, currentMergedBill.total.toFixed(2));
-      document.getElementById('qr-container').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const ppClean = ppInputEl.value.trim().replace(/[^0-9]/g, '');
+      if (ppClean.length !== 10 && ppClean.length !== 13) {
+        alert('กรุณากรอกเลขพร้อมเพย์ (10 หรือ 13 หลัก) ก่อนครับ');
+        return;
+      }
+      savePP();
+      const rows = (currentMergedBill.names || []).map((name) => {
+        const found = (lastBillData.rows || []).find((r) => r.name === name);
+        return {
+          name,
+          amount: found ? Number(found.amount) || 0 : 0,
+          food: found ? Number(found.food) || 0 : 0,
+          drink: found ? Number(found.drink) || 0 : 0,
+          healthy: found ? Number(found.healthy) || 0 : 0
+        };
+      });
+      renderBillCanvas(
+        {
+          title: currentMergedBill.label,
+          rows,
+          grandTotal: currentMergedBill.total,
+          qrAmount: currentMergedBill.total,
+          categories: {
+            food: currentMergedBill.food || 0,
+            drink: currentMergedBill.drink || 0,
+            healthy: currentMergedBill.healthy || 0
+          }
+        },
+        currentMergedBill.label,
+        `merged-bill-${Date.now()}.png`
+      );
     }
 
     function copyMergedBill() {
@@ -1989,9 +2018,9 @@
       caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=20261231_png').then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=20270102_merged_qr').then(reg => reg.update()).catch(() => {});
     }
   </script>
-  <script src="./patch.js?v=20261231_png" defer></script>
+  <script src="./patch.js?v=20270102_merged_qr" defer></script>
 </body>
 </html>
